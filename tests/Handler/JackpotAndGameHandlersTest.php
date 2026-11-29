@@ -95,6 +95,86 @@ final class JackpotAndGameHandlersTest extends HandlerTestCase
         self::assertNull($this->docs()->get('proposals', $id));
     }
 
+    /**
+     * Cross-check of the formula the UI also implements (app.js jackpot()): on the production-shaped
+     * fixture, balance = jackpotStart + Σ tournament.jackpotFee × its existing players − Σ payouts.
+     */
+    public function testJackpotBalanceOnTheProductionShapedFixture(): void
+    {
+        $export = \App\Doc\JsonObject::toArray(\App\Doc\Json::decode((string) file_get_contents(__DIR__.'/../fixtures/league-export.json')));
+        foreach ($export as $collection => $docs) {
+            foreach (\App\Doc\JsonObject::toArray($docs) as $id => $doc) {
+                $doc = \App\Doc\JsonObject::toArray($doc);
+                if ('tournaments' === $collection) {
+                    $doc['jackpotFee'] = 50;
+                }
+                if ('settings' === $collection) {
+                    $doc['jackpotStart'] = 300;
+                }
+                $this->docs()->put((string) $collection, (string) $id, $doc);
+            }
+        }
+        $this->docs()->put('jackpot', 'j1', ['id' => 'j1', 'pid' => 'p1', 'tid' => 't1', 'amount' => 100, 'ts' => 1]);
+
+        $expected = 300;
+        foreach ($this->docs()->all('tournaments') as $t) {
+            $expected += 50 * \count(array_filter($t['playerIds'], fn ($p) => null !== $this->docs()->get('players', $p)));
+        }
+        $expected -= 100;
+        self::assertSame($expected, self::getContainer()->get(\App\Jackpot\JackpotBalance::class)->current());
+        self::assertSame(350, $expected, 'fixture: 2 + 1 players × 50 Kč on top of 300, minus one 100 Kč payout');
+    }
+
+    public function testAnEvenNumberOfPlayersNeedsMoreThanHalf(): void
+    {
+        $voters = array_map(fn (string $id) => $this->player($id), ['ali', 'bob', 'cid', 'dan']); // N = 4 -> 3 YES
+        $this->as($voters[0]);
+        $id = $this->exec(SaveProposal::class, ['name' => 'Sudá', 'rules' => 'R'])['id'];
+        foreach ([0, 1] as $i) {
+            $this->as($voters[$i]);
+            $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        }
+        self::assertNull($this->docs()->get('games', $id), '2 of 4 is half, not a majority');
+        $this->as($voters[2]);
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        self::assertNotNull($this->docs()->get('games', $id), '3 of 4 is ⌊4/2⌋+1');
+    }
+
+    public function testRemovingAPlayerRecountsAndCanCompleteAMajority(): void
+    {
+        [$ali, $bob] = [$this->player('ali'), $this->player('bob')];
+        $this->player('cid');
+        $this->player('dan');                    // N = 4 -> needs 3
+        $this->as($ali);
+        $id = $this->exec(SaveProposal::class, ['name' => 'Přepočet', 'rules' => 'R'])['id'];
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        $this->as($bob);
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        self::assertNull($this->docs()->get('games', $id));
+
+        $this->as($this->admin());
+        $this->exec(\App\Player\DeletePlayer::class, ['playerId' => 'dan']); // hidden -> N = 3, needs 2
+        self::assertNotNull($this->docs()->get('games', $id), 'removal recounts and promotes');
+    }
+
+    public function testApprovingAPlayerRaisesTheBar(): void
+    {
+        [$ali, $bob, $cid] = [$this->player('ali'), $this->player('bob'), $this->player('cid')];
+        $this->player('dan', pending: true);    // N = 3 while dan waits
+        $this->as($ali);
+        $id = $this->exec(SaveProposal::class, ['name' => 'Laťka', 'rules' => 'R'])['id'];
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+
+        $this->as($this->admin());
+        $this->exec(\App\Player\ApprovePlayer::class, ['playerId' => 'dan']); // N = 4 -> needs 3
+        $this->as($bob);
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        self::assertNull($this->docs()->get('games', $id), '2 YES were enough before the approval, not after');
+        $this->as($cid);
+        $this->exec(CastVote::class, ['gameId' => $id, 'value' => 1]);
+        self::assertNotNull($this->docs()->get('games', $id));
+    }
+
     public function testPendingPlayersCannotProposeOrVote(): void
     {
         $this->as($this->player('pen', pending: true));
