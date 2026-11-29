@@ -37,6 +37,8 @@ const step = async (name, fn) => {
     for (const [i, p] of pages.entries()) await p.screenshot({ path: `${OUT}/FAIL-${name.replace(/\W+/g, '_')}-${i}.png` }).catch(() => {});
   }
 };
+// openModal() focuses its first field 40 ms after opening; typing before that races the focus move.
+const modal = async (p, sel) => { await p.waitForSelector(sel); await p.waitForFunction(() => document.querySelector('#modal .mbox')?.contains(document.activeElement)); };
 const reloadAfter = (p, fn) => Promise.all([p.waitForEvent('load'), fn()]);
 
 // ---- anonymous visitor ----------------------------------------------------
@@ -62,6 +64,7 @@ await step('anonymous cannot see admin controls', async () => {
 await step('self-registration -> pending', async () => {
   await anon.goto(BASE + '/#profil');
   await anon.click('#regMe');
+  await modal(anon, '#af');
   await anon.fill('#af [name=nick]', REG);
   await anon.click('#apick button[data-a="4"]');
   await anon.click('#aNext');
@@ -78,6 +81,7 @@ const adm = await ctx();
 await step('wrong password is refused', async () => {
   await adm.goto(BASE + '/#profil');
   await adm.click('#logMe');
+  await modal(adm, '#af');
   await adm.fill('#af [name=login]', ADMIN);
   await adm.fill('#af [name=pw]', 'definitely-wrong');
   await adm.click('#lgBtn');
@@ -98,6 +102,7 @@ await step('admin approves the pending registration', async () => {
 });
 await step('admin creates a player', async () => {
   await adm.click('#newP');
+  await modal(adm, '#rf');
   await adm.fill('#rf [name=nick]', KUB);
   await adm.click('#gp button[data-a="12"]');
   await adm.click('#rf button.btn');
@@ -115,6 +120,7 @@ await step('admin issues a claim link', async () => {
 await step('admin creates a tournament', async () => {
   await adm.goto(BASE + '/#turnaje');
   await adm.click('#newT');
+  await modal(adm, '#tf');
   await adm.fill('#tf [name=name]', 'E2E ' + RUN);
   await adm.click(`#tf .chip[data-p]:has-text("${REG}")`);
   await adm.click(`#tf .chip[data-p]:has-text("${KUB}")`);
@@ -168,7 +174,7 @@ await step('jackpot payout', async () => {
 const phone = await ctx(390, 844);
 await step('claim link: set e-mail + password', async () => {
   await phone.goto(claimUrl);
-  await phone.waitForSelector('#cf');
+  await modal(phone, '#cf');
   await phone.fill('#cf [name=email]', `${KUB.toLowerCase()}@example.test`);
   await phone.fill('#cf [name=pw]', 'kubpass1234');
   await phone.fill('#cf [name=pw2]', 'kubpass1234');
@@ -184,6 +190,7 @@ await step('claim link is single-use', async () => {
 });
 await step('player proposes a game and votes', async () => {
   await phone.click('#propNew');
+  await modal(phone, '#pf');
   await phone.fill('#pf [name=name]', 'Hra ' + RUN);
   await phone.fill('#pf [name=rules]', 'Testovací hra.\n\n1. Krok jedna.');
   await phone.click('#pf button.btn:has-text("Odeslat")');
@@ -210,7 +217,9 @@ await step('forgotten password: e-mail link resets the password', async () => {
   const other = await ctx();
   await other.goto(BASE + '/#profil');
   await other.click('#logMe');
+  await modal(other, '#af');
   await other.click('#lgForgot');
+  await modal(other, '#fgf');
   await other.fill('#fgf [name=email]', to);
   await other.click('#fgf button.btn:not(.ghost)');
   await other.waitForFunction(() => /poslali jsme/.test(document.querySelector('#toast')?.textContent || ''));
@@ -223,7 +232,7 @@ await step('forgotten password: e-mail link resets the password', async () => {
   }
   assert(link, 'reset e-mail not found in Mailpit');
   await other.goto(link.replace(/^https?:\/\/[^/#]+/, BASE));
-  await other.waitForSelector('#cf');
+  await modal(other, '#cf');
   await other.fill('#cf [name=pw]', 'kubpass-new-1');
   await other.fill('#cf [name=pw2]', 'kubpass-new-1');
   await reloadAfter(other, () => other.click('#cf button'));
