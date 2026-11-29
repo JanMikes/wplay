@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make test)",
+      "Bash(make phpstan)",
+      "Bash(make e2e)",
+      "Bash(make e2e-prod)",
+      "Bash(docker compose exec -T web vendor/bin/phpunit:*)",
+      "Bash(docker compose exec -T web bin/console debug:*)"
+    ],
+    "ask": [
+      "Edit(./phpstan.dist.neon)",
+      "Edit(./phpunit.dist.xml)",
+      "Edit(./.github/workflows/**)",
+      "Edit(./src/Migrations/**)",
+      "Edit(./src/Doc/Schema.php)"
+    ],
+    "deny": [
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./**/*.dump)",
+      "Read(./**/*export*.json)"
+    ]
+  }
+}

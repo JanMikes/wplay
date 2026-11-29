@@ -7,7 +7,7 @@ player statistics and badges, game catalogue with voting on new games, and the s
   dependency-free vanilla JS single page (`public/js/app.js`) talking to a small JSON API (`public/js/backend.js`).
 * **Self-hosted, no third parties:** own database, own auth (argon2/bcrypt, Postgres sessions, remember-me),
   self-hosted fonts, own SMTP; the strict Content-Security-Policy allows `'self'` only.
-* Domain model: [`docs/DOMAIN.md`](docs/DOMAIN.md) · Architecture & decisions: [`docs/PLAN.md`](docs/PLAN.md)
+* Domain model: [`docs/DOMAIN.md`](docs/DOMAIN.md) · Architecture & decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
 ## Develop — everything runs in Docker
 ```bash

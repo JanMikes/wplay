@@ -1,6 +1,8 @@
-# wplay.cz — Hrozen liga: standalone app plan
+# wplay.cz — Hrozen liga: architecture
 
-Status: **approved decisions** (2026-11-29) — requirements: `docs/SPEC.md` · domain model + commands: `docs/DOMAIN.md` · Owner: Jan Mikeš · Repo: `janmikes/wplay` · Host: `lily.srv.thedevs.cz`
+How the app works **now**. Requirements: `docs/SPEC.md` · domain model + command catalogue: `docs/DOMAIN.md` ·
+decisions and the alternatives rejected: `docs/adr/` · operations: `docs/RUNBOOK.md`.
+Repo `JanMikes/wplay` · host `lily.srv.thedevs.cz` (infra: `~/www/lily.srv/apps/wplay`, lily decision D112).
 
 ## 1. What the app is
 
@@ -22,16 +24,8 @@ Status: **approved decisions** (2026-11-29) — requirements: `docs/SPEC.md` · 
 `games`, `settings/main` (`liveId`, `paySplit2`, `jackpotFee`, `jackpotStart`), `jackpot`, `proposals`, `votes`.
 All statistics are computed client-side from these docs.
 
-## 2. Decisions (with the alternatives considered)
-
-| # | Decision | Chosen | Rejected (why) |
-|---|---|---|---|
-| W1 | Stack | **Symfony 8 / PHP 8.5 / FrankenPHP (`ghcr.io/thedevs-cz/php:8.5`) + Postgres 17**, the existing UI kept nearly verbatim behind a server doc-store API | Node/Hono (new runtime on the box, no shared tooling) · PocketBase (SQLite outside Contract H backups, foreign) · full Twig rewrite (several × the work, fidelity loss) |
-| W2 | Access | **Public read**; existing/admin-created players get a **one-time claim link** from an admin; self-registration is allowed but the new player is **pending** (hidden, can't vote/play) until an admin approves; admins are a role on the user (bootstrap via console) | open nickname claim (account takeover) · login-only site (TV needs a login) |
-| W3 | Data | **Start empty** except the **game catalogue** (10 games: rules + bonuses — content, not personal data) and default settings. Optional on-box importer for the artifact snapshot (`bin/console app:import-snapshot <file>`); the snapshot file is **never committed** | wait for a full export (owner's org blocks reading its artifact DB from Claude Code; a copied artifact has an empty DB) |
-| W4 | Realtime | **Revision polling** `GET /api/state?since=<rev>` every 1.5 s (5 s when the tab is hidden). One Postgres sequence stamps every write; deletes are tombstones | Mercure in FrankenPHP (per-process hub breaks during the blue-green 2N overlap) · SSE long streams (hold a worker per viewer) |
-| W5 | Domain | `wplay.cz` canonical, `www.wplay.cz` → 301 → apex, both `le` HTTP-01 | — |
-| W6 | Repo | `janmikes/wplay` **public** (matches the fleet; ghcr package must be public for the D23 executor) | private repo + pull token (box executor can't read `/root/.docker`) |
+## 2. Decisions
+See `docs/adr/` (0001–0008). Never edit an accepted ADR; supersede it with a new one.
 
 ## 3. Architecture
 
@@ -88,45 +82,29 @@ Postgres 17: document(collection,id,data jsonb,rev,deleted) · app_user · claim
 ## 6. Repository layout (`janmikes/wplay`)
 ```
 Dockerfile · compose.yaml (local dev) · .docker/on-startup.sh
-config/ (PHP config only) · migrations/ · src/{Bus,Tournament,Jackpot,Game,Player,Account,Auth,Doc,Controller,Console,Mail}
+config/ · src/{Bus,Tournament,Jackpot,Game,Player,Account,Auth,Doc,Controller,Console,Mail,Migrations}
 public/{index.html via Twig, js/app.js, js/backend.js, css/app.css, fonts/, av/, img/}
-tests/ (PHPUnit: merge, rules, auth/claim/approve, sync, promotion)
+tests/{Unit,Handler,Functional,e2e} (PHPUnit handler/HTTP suites against Postgres; Playwright E2E)
 .github/workflows/{ci.yml, release.yml}
-docs/PLAN.md (this file)
+docs/{ARCHITECTURE,DOMAIN,SPEC,RUNBOOK}.md · docs/adr/
 ```
 
-## 7. Lily onboarding (infra repo `~/www/lily.srv`, per CLAUDE.md runbook)
-1. `deploy/add-app.sh --app wplay --repo janmikes/wplay --domain wplay.cz --health /-/health-check/liveness`
-   → `apps/wplay/{compose.yaml,deploy.sh}` then hand-edit: Postgres 17 **digest-pinned** (D58) on external volume
-   `wplay_pgdata`, `backup.pg*` labels (Contract H), web `mem_limit`, healthcheck, `blackbox.url`, www→apex redirect
-   router, `public-edge@file`. Add the `deploy/reconcile.manifest` class-D row.
-2. **Infisical** project `wplay` / env `prod`: `APP_SECRET`, `POSTGRES_PASSWORD`, `DATABASE_URL` (host `db`).
-3. **Box** (each needs an explicit yes): append `WPLAY_DEPLOY_WEBHOOK_SECRET` to `/srv/webhook/secrets.env`,
-   re-render hooks (`/srv/webhook/deploy.sh`). GH secret `DEPLOY_WEBHOOK_SECRET` on `janmikes/wplay`.
-4. Docs in lily.srv: `docs/journal.md` entry, a new `Dxx` in `docs/decisions.md`, `docs/software.md`/apps list as the fleet does.
+## 7. Operations
+Onboarding history, deploy, admin bootstrap, data import, backups: `docs/RUNBOOK.md`.
 
-## 8. Delivery order (first deploy)
-1. App code + tests green locally (in the thedevs php 8.5 image) → create GitHub repo, push → CI green, image built.
-2. Make the ghcr package **public** (GitHub UI; private ⇒ executor 401).
-3. Infisical project + secrets; box webhook secret + hook render; infra app def pushed (reconciler delivers `/srv/wplay`).
-4. DNS: `wplay.cz` A + `www.wplay.cz` CNAME → lily (operator) — **must resolve before** the first deploy (HTTP-01).
-5. Deploy (push to main or re-run Release) → verify: TLS on both hosts, www 301, health 200, blackbox probe 1,
-   backup label discovered.
-6. Bootstrap admin on the box: `docker compose exec web bin/console app:user:create-admin` (interactive).
-7. Smoke test: create player → claim link → login on phone → create tournament → live table on TV → finish.
-
-## 9. Mail (own SMTP — Seznam Profi, `info@wplay.cz`)
+## 8. Mail (own SMTP — Seznam Profi, `info@wplay.cz`)
 `MAILER_DSN` lives only in Infisical. Mails: password reset ("Zapomenuté heslo", generic response — no account
 enumeration), claim link sent by e-mail from the admin modal, admin notification on a new registration.
 A failed send never breaks the action (logged; the admin can still copy the link).
 
-## 10. Quality gates (all in Docker)
+## 9. Quality gates (all in Docker)
 * PHPUnit: unit (Json/DeepMerge/DocPath/Schema) + HTTP/DB tests of every rule in §4, auth, claim, promotion, sync, mail.
 * PHPStan level 6. `composer audit`.
 * Playwright E2E (`tests/e2e/smoke.mjs`, official Playwright image) — anonymous → register → admin approve →
   claim link → tournament → live table → finish → stats → jackpot → proposal + vote → password reset via Mailpit →
   logout; fails on any console error, 5xx, or **any third-party request**. CI runs it against the production image.
 
-## 11. Known limits / backlog
-* The live timer uses each device's own clock (as the artifact did); the API returns `now` so a clock-offset
-  correction can be added if a TV drifts.
+## 10. Known limits / backlog
+* An open page keeps the identity it loaded at boot: after the session ends elsewhere (password reset on another
+  device) it still shows signed-in controls until reloaded; the server refuses its writes. Follow-up: reload `me`
+  on a 401/403 from `/api/command`.
