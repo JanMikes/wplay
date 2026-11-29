@@ -1,9 +1,9 @@
 /* wplay backend adapter.
- * Implements the small `window.claude.use('db'|'user')` API the Hrozen liga UI was written against
- * (originally the Claude artifact runtime), on top of the wplay.cz JSON API:
- *   GET  /api/state?since=<rev>  -> changed docs since a revision (polled)
- *   POST /api/doc                -> {path, op: set|merge|delete, data}   (rules enforced server-side)
- * plus `window.wplay` helpers for login / registration / claim links / admin actions.
+ * READ side: the small `window.claude.use('db'|'user')` API the Hrozen liga UI was written against
+ * (originally the Claude artifact runtime) — live documents from GET /api/state?since=<rev> (polled).
+ * WRITE side: `wplay.cmd(name, payload)` -> POST /api/command/<name> (intent commands, docs/DOMAIN.md);
+ * the server owns every rule and computed value. Plus login / registration / claim helpers and
+ * `wplay.now()` — the server clock (the live table must agree across TV and phones).
  */
 (()=>{
   'use strict';
@@ -11,7 +11,7 @@
   const store=new Map();            // "collection/id" -> data
   const subs=new Set();             // () => void, called after every change
   const meSubs=new Set();
-  let rev=0,me=null,loaded=false,timer=null,inflight=false,failures=0;
+  let rev=0,me=null,loaded=false,timer=null,inflight=false,again=false,failures=0,offset=null;
   let readyResolve;const ready=new Promise(r=>readyResolve=r);
 
   const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
@@ -38,31 +38,26 @@
     return state.docs.length>0||state.full;
   }
   async function poll(){
-    if(inflight)return;inflight=true;clearTimeout(timer);
+    if(inflight){again=true;return}inflight=true;again=false;clearTimeout(timer);
     try{
-      const st=await api('GET','/api/state?since='+rev);
+      const t0=Date.now();const st=await api('GET','/api/state?since='+rev);const t1=Date.now();
+      // server clock offset, measured at the request midpoint and smoothed (skips slow round-trips)
+      if(typeof st.now==='number'&&t1-t0<2000){const o=st.now-(t0+t1)/2;offset=offset===null?o:offset*0.7+o*0.3}
       const changed=apply(st);failures=0;
       if(!loaded){loaded=true;readyResolve()}
       if(changed)fire();
     }catch(e){failures++;if(!loaded&&failures>=3){loaded=true;readyResolve()}}
-    finally{inflight=false;schedule()}
+    finally{inflight=false;if(again)setTimeout(poll,0);else schedule()}
   }
+  // Poll until the local copy includes revision `target` (a command's result) — at most ~2 s.
+  async function syncTo(target){for(let i=0;i<40&&rev<target;i++){if(inflight)await new Promise(r=>setTimeout(r,50));else await poll()}}
   function schedule(){clearTimeout(timer);const base=document.hidden?5000:1500;timer=setTimeout(poll,failures?Math.min(15000,base*2**failures):base)}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
   addEventListener('online',()=>poll());
 
   const snap=p=>({id:p.split('/').pop(),exists:store.has(p),data:()=>clone(store.get(p)),metadata:{}});
-  async function write(p,op,data){
-    const r=await api('POST','/api/doc',{path:p,op,data:data??{}});
-    if(r.data===null||op==='delete')store.delete(p);else store.set(p,r.data);
-    fire();setTimeout(poll,50);
-    return r;
-  }
   const doc=p=>({
     get:async()=>{await ready;return snap(p)},
-    set:d=>write(p,'set',clone(d)),
-    update:d=>write(p,'merge',clone(d)),
-    delete:()=>write(p,'delete'),
     onSnapshot(f){let last;const run=()=>{const s=JSON.stringify(store.get(p)??null);if(s===last)return;last=s;f(snap(p))};subs.add(run);ready.then(()=>setTimeout(run,0));return()=>subs.delete(run)}
   });
   const collection=c=>({
@@ -86,9 +81,11 @@
     register:d=>api('POST','/api/auth/register',d),
     peekClaim:t=>api('GET','/api/auth/claim/'+encodeURIComponent(t)),
     claim:d=>api('POST','/api/auth/claim',d),
-    claimLink:(playerId,send=false)=>api('POST','/api/admin/claim-link',{playerId,send}),
     forgot:email=>api('POST','/api/auth/forgot',{email}),
-    approve:async playerId=>{const r=await api('POST','/api/admin/approve',{playerId});await poll();return r},
+    changePassword:(currentPassword,newPassword)=>api('POST','/api/auth/password',{currentPassword,newPassword}),
+    /** Run an intent command; resolves with {ok, rev, data} once the change is visible locally. */
+    cmd:async(name,payload)=>{const r=await api('POST','/api/command/'+encodeURIComponent(name),payload||{});await syncTo(r.rev);return r},
+    now:()=>Date.now()+(offset??0),
     refresh:poll,
   };
   poll();

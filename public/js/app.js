@@ -8,7 +8,7 @@ const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 const fmt=(x,dec=1)=>(Math.round(x*10**dec)/10**dec).toLocaleString('cs-CZ');
 const $=id=>document.getElementById(id);
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)};
-function openModal(title,html,onClose){const m=$('modal');m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead"><h2>${esc(title)}</h2><button type="button" class="mx" aria-label="Zavřít">×</button></div>${html}</div>`;m.hidden=false;document.documentElement.style.overflow='hidden';m._onClose=onClose;m.querySelector('.mx').onclick=closeModal;m.onmousedown=e=>{m._down=e.target===m};m.ontouchstart=e=>{m._down=e.target===m};m.onclick=e=>{if(e.target===m&&m._down)closeModal();m._down=false};setTimeout(()=>m.querySelector('.mbox input:not([type=hidden]):not([type=radio]),.mbox textarea')?.focus(),40)}
+function openModal(title,html,onClose){const m=$('modal');m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead"><h2>${esc(title)}</h2><button type="button" class="mx" aria-label="Zavřít">×</button></div>${html}</div>`;m.hidden=false;document.documentElement.style.overflow='hidden';m._onClose=onClose;m.querySelector('.mx').onclick=closeModal;m.onmousedown=e=>{m._down=e.target===m};m.ontouchstart=e=>{m._down=e.target===m};m.onclick=e=>{if(e.target===m&&m._down)closeModal();m._down=false};setTimeout(()=>[...m.querySelectorAll('.mbox input:not([type=hidden]):not([type=radio]),.mbox select,.mbox textarea')].find(x=>x.offsetParent)?.focus(),40)}
 function closeModal(){const m=$('modal');if(m.hidden)return;m.hidden=true;m._refresh=null;m.innerHTML='';document.documentElement.style.overflow='';const f=m._onClose;m._onClose=null;f&&f()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
@@ -47,7 +47,7 @@ const years=()=>[...new Set(Object.values(S.tours).map(tYear))].sort((a,b)=>b-a)
 const curYear=()=>{const ys=years();if(S.year==='all'||ys.includes(S.year))return S.year;return ys[0]||String(new Date().getFullYear())};
 const inYear=t=>curYear()==='all'||tYear(t)===curYear();
 const yLabel=()=>curYear()==='all'?'všech let':curYear();
-function yearBar(){const ys=years();if(!ys.length)return '';const y=curYear();const opts=[...ys.map(x=>[x,x]),['all','Celkem']];return `<div class="ydd"><button type="button" class="ybtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Sezóna">${esc(y==='all'?'Celkem':y)}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ymenu" role="listbox" hidden>${opts.map(([v,l])=>`<button type="button" role="option" data-year="${esc(v)}" aria-selected="${v===y}" class="${v===y?'on':''}">${esc(l)}</button>`).join('')}</div></div>`}
+function yearBar(){const ys=years();if(!ys.length)return '';const y=curYear();const opts=[...ys.map(x=>[x,x]),['all','Všechna léta']];return `<div class="ydd"><button type="button" class="ybtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Sezóna">${esc(y==='all'?'Všechna léta':y)}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="ymenu" role="listbox" hidden>${opts.map(([v,l])=>`<button type="button" role="option" data-year="${esc(v)}" aria-selected="${v===y}" class="${v===y?'on':''}">${esc(l)}</button>`).join('')}</div></div>`}
 const tourList=()=>Object.values(S.tours).sort((a,b)=>num(a.seq)-num(b.seq)||String(a.date||'').localeCompare(String(b.date||'')));
 function evalT(t){
   const ps=(t.playerIds||[]).filter(x=>S.players[x]);const n=ps.length;const gs=t.gameIds||[];
@@ -127,7 +127,7 @@ const liveT=()=>S.tours[S.settings.liveId]||(S.demo?S.demoT:null);
 function liveCalc(t){
   const L=t.live||{};const bl=blindsOf(t);const dur=Math.max(1,num(t.levelMin,15))*60000;
   let lv=num(L.level),rem=num(L.remaining,dur);
-  if(L.running){const el=Date.now()-num(L.startedAt);lv+=Math.floor(el/dur);rem=dur-(el%dur)}
+  if(L.running){const el=wplay.now()-num(L.startedAt);lv+=Math.floor(el/dur);rem=dur-(el%dur)}
   if(lv>=bl.length){lv=bl.length-1;if(L.running)rem=0}
   return{lv,rem,dur,bl,running:!!L.running,gi:num(L.gameIndex)};
 }
@@ -182,24 +182,24 @@ function tick(){
   if($('lbl').innerHTML!==h1)$('lbl').innerHTML=h1;$('lblv').textContent=`Blindy · level ${c.lv+1}`;
   if($('lnext').innerHTML!==h2)$('lnext').innerHTML=h2;
   $('lprog').style.width=Math.min(100,Math.max(0,100*(1-c.rem/c.dur)))+'%';
-  const to=t.live?.timeout;if(to&&$('tocnt')){const r=Math.max(0,num(to.until)-Date.now());$('tocnt').textContent=Math.ceil(r/1000);$('tocnt').classList.toggle('warn',r<=10000);$('toprog').style.width=(r/300)+'%';
+  const to=t.live?.timeout;if(to&&$('tocnt')){const r=Math.max(0,num(to.until)-wplay.now());$('tocnt').textContent=Math.ceil(r/1000);$('tocnt').classList.toggle('warn',r<=10000);$('toprog').style.width=(r/300)+'%';
     if(r<=0&&S.admin&&tick.ended!==to.until){tick.ended=to.until;liveAct('timeend')}}
 }
 setInterval(tick,250);
 async function liveAct(a){
   const t=liveT();if(!t)return;const c=liveCalc(t);let L={...t.live};
-  if(a==='toggle')L=c.running?{...L,running:false,level:c.lv,remaining:c.rem}:{...L,running:true,level:c.lv,startedAt:Date.now()-(c.dur-c.rem)};
-  if(a==='next'||a==='prev'){const lv=Math.max(0,Math.min(c.bl.length-1,c.lv+(a==='next'?1:-1)));L={...L,level:lv,remaining:c.dur,startedAt:Date.now()}}
-  if(a==='reset')L={...L,level:c.lv,remaining:c.dur,startedAt:Date.now()};
+  if(a==='toggle')L=c.running?{...L,running:false,level:c.lv,remaining:c.rem}:{...L,running:true,level:c.lv,startedAt:wplay.now()-(c.dur-c.rem)};
+  if(a==='next'||a==='prev'){const lv=Math.max(0,Math.min(c.bl.length-1,c.lv+(a==='next'?1:-1)));L={...L,level:lv,remaining:c.dur,startedAt:wplay.now()}}
+  if(a==='reset')L={...L,level:c.lv,remaining:c.dur,startedAt:wplay.now()};
   if(a.startsWith('game:'))L={gameIndex:+a.slice(5),level:0,remaining:c.dur,running:false};
-  if(a.startsWith('time:')){const p=a.slice(5);if(L.timeout||num(L.times?.[p])>=2)return;L={...L,running:false,level:c.lv,remaining:c.rem,times:{...(L.times||{}),[p]:num(L.times?.[p])+1},timeout:{p,until:Date.now()+30000,resume:c.running}}}
-  if(a==='timeend'){const to=L.timeout;if(!to)return;L={...L,timeout:null};if(to.resume){L.running=true;L.startedAt=Date.now()-(c.dur-num(L.remaining,c.dur))}}
+  if(a.startsWith('time:')){const p=a.slice(5);if(L.timeout||num(L.times?.[p])>=2)return;L={...L,running:false,level:c.lv,remaining:c.rem,times:{...(L.times||{}),[p]:num(L.times?.[p])+1},timeout:{p,until:wplay.now()+30000,resume:c.running}}}
+  if(a==='timeend'){const to=L.timeout;if(!to)return;L={...L,timeout:null};if(to.resume){L.running=true;L.startedAt=wplay.now()-(c.dur-num(L.remaining,c.dur))}}
   if(t._demo){t.live=L;route.keep=null;rerender();return}
-  await save('tournaments/'+t.id,{live:L});
+  await cmd('LiveTableAction',{tournamentId:t.id,action:a});
 }
 function liveState(t){const c=liveCalc(t);const g=t.gameIds?.[c.gi];const ps=(t.playerIds||[]).filter(p=>S.players[p]);const out=ps.filter(p=>{const v=t.scores?.[p]?.[g];return v!==null&&v!==undefined&&v!==''});return{c,g,ps,out,inn:ps.filter(p=>!out.includes(p))}}
 async function setRes(t,p,g,pts,bon){if(t._demo){t.scores={...t.scores,[p]:{...(t.scores?.[p]||{}),[g]:pts}};t.bonus={...t.bonus,[p]:{...(t.bonus?.[p]||{}),[g]:bon}};route.keep=null;rerender();return}
-  await save('tournaments/'+t.id,{scores:{[p]:{[g]:pts}},bonus:{[p]:{[g]:bon}}})}
+  await cmd('RecordGameResult',{tournamentId:t.id,playerId:p,gameId:g,points:pts,bonus:bon})}
 function elimPopup(p){const t=liveT();if(!t)return;const L=liveState(t);const n=L.ps.length;const winner=L.inn.length===1&&L.inn[0]===p;const pts=winner?n-1:L.out.length;const bl=S.games[L.g]?.bonus||'Bonus';const cur=num(t.bonus?.[p]?.[L.g]);
   openModal(winner?'Vítěz hry':'Vyřadit ze hry',`<form class="form" id="ef"><div class="row" style="gap:16px">${av(S.players[p],64)}<div><div style="font-size:20px;font-weight:600">${esc(pname(p))}</div><div class="small mut">${esc(gname(L.g))} · hra ${L.c.gi+1} z ${t.gameIds.length}</div></div></div>
   <input type="hidden" name="pts" value="${pts}"><div class="ptsbox"><div><div class="lab">Body za umístění</div><div class="small mut" style="margin-top:4px">${winner?'Poslední ve hře = vítěz':`Vypadává jako ${n-L.out.length}. z ${n}`}</div></div><div class="row" style="gap:14px;flex-wrap:nowrap"><b id="ptsv">${pts} b.</b><div class="stepc"><button type="button" class="stp" data-st="1" aria-label="Přidat bod">+</button><button type="button" class="stp" data-st="-1" aria-label="Ubrat bod">−</button></div></div></div>
@@ -211,7 +211,7 @@ function elimPopup(p){const t=liveT();if(!t)return;const L=liveState(t);const n=
     const t2=liveT();const L2=liveState(t2);if(!winner&&L2.inn.length===1)setTimeout(()=>elimPopup(L2.inn[0]),200);else if(winner)setTimeout(()=>nextGamePopup(t2,p,L.g),200);else toast(`${pname(p)} vyřazen – ${P} b.`)}}
 function nextGamePopup(t,p,g){if(!t)return;const gi=liveCalc(t).gi;const gl=(t.gameIds||[]).length;const last=gi>=gl-1;const ng=last?'':gname(t.gameIds[gi+1]);
   openModal(last?'Turnaj dohrán':'Hra dohraná',`<div class="row" style="gap:16px;margin-bottom:18px">${av(S.players[p],64)}<div><div class="small mut">${esc(gname(g))} · hra ${gi+1} z ${gl}</div><div style="font-size:20px;font-weight:600">Vyhrál ${esc(pname(p))}</div></div></div><p style="margin-top:0">${last?'Byla to poslední hra večera. Ukončit turnaj a započítat ho do statistik?':`Zahájit další hru turnaje: <b class="gold">${esc(ng)}</b> (hra ${gi+2} z ${gl})?`}</p><div class="row"><button class="btn" id="ngy">${last?'Ukončit turnaj':'Zahájit další hru'}</button><button class="btn ghost" id="ngn">Později</button></div>`);
-  $('ngn').onclick=closeModal;$('ngy').onclick=async()=>{closeModal();if(last){if(t._demo){toast('Náhled – turnaj se neukončuje');return}await save('tournaments/'+t.id,{status:'done',live:{running:false}});if(S.settings.liveId===t.id)await save('settings/main',{liveId:''});toast('Turnaj ukončen a započten do statistik');location.hash='turnaj-'+t.id}else liveAct('game:'+(gi+1))}}
+  $('ngn').onclick=closeModal;$('ngy').onclick=async()=>{closeModal();if(last){if(t._demo){toast('Náhled – turnaj se neukončuje');return}await cmd('FinishTournament',{tournamentId:t.id});toast('Turnaj ukončen a započten do statistik');location.hash='turnaj-'+t.id}else liveAct('game:'+(gi+1))}}
 function undoPopup(p){const t=liveT();const L=liveState(t);openModal('Vrátit do hry',`<div class="row" style="gap:16px;margin-bottom:18px">${av(S.players[p],64)}<div><div style="font-size:20px;font-weight:600">${esc(pname(p))}</div><div class="small mut">${esc(gname(L.g))} · má zapsáno ${t.scores[p][L.g]} b.</div></div></div><p>Vrátit hráče do hry? Body a bonus za tuto hru se smažou.</p><div class="row"><button class="btn" id="uy">Vrátit do hry</button><button class="btn ghost" id="un">Zrušit</button></div>`);$('un').onclick=closeModal;$('uy').onclick=async()=>{closeModal();await setRes(t,p,L.g,null,0)}}
 
 /* ---------- turnaje ---------- */
@@ -248,10 +248,10 @@ function scoreTable(t,ed){const e=evalT(t);
   if(!ed){const ab=g=>{const n=gname(g);return n.length<=4?n:n.slice(0,2)};h+=`<div class="smob">${e.rows.map(r=>`<div class="smr"><div class="smh">${plink(r.p)}<span class="smp"><b>${r.pts}</b><span class="small mut">b.</span><span class="medal ${r.rank<=3?'m'+r.rank:''}">${r.rank}</span></span></div><div class="smg" style="grid-template-columns:repeat(${r.cells.length},1fr)">${r.cells.map(c=>`<div class="smc ${c.v===e.n-1?'win':c.v===0?'zero':''}"><span class="sml" title="${esc(gname(c.g))}">${esc(ab(c.g))}</span><b>${c.v===null?'–':c.v}${c.b?`<span class="bonc" aria-label="bonus ${c.b}">${c.b}</span>`:''}</b></div>`).join('')}</div></div>`).join('')}</div>`}
   if(dup.some(Boolean))h+=`<p class="small" style="color:var(--red)">Pozor: v označené hře mají dva hráči stejný počet bodů.</p>`;
   return h}
-function editTour(id){const t=S.tours[id];if(!t)return;openModal('Nastavení turnaje',tourSettingsForm(S.tours[id]));const f=$('ts');f.onsubmit=async ev=>{ev.preventDefault();const d=new FormData(f);await save('tournaments/'+id,{name:d.get('name'),date:d.get('date'),levelMin:num(d.get('levelMin'),15),blinds:d.get('blinds'),league:!!d.get('league'),tiebreakBonus:!!d.get('tiebreakBonus'),buyIn:d.get('buyIn')?num(d.get('buyIn')):null,payout:PAYL.map((_,i)=>d.get('pay'+i)===''?null:num(d.get('pay'+i)))});closeModal();toast('Uloženo')};
+function editTour(id){const t=S.tours[id];if(!t)return;openModal('Nastavení turnaje',tourSettingsForm(S.tours[id]));const f=$('ts');f.onsubmit=async ev=>{ev.preventDefault();const d=new FormData(f);await cmd('UpdateTournamentSettings',{tournamentId:id,name:d.get('name'),date:d.get('date')||'',levelMin:num(d.get('levelMin'),15),blinds:d.get('blinds'),league:!!d.get('league'),tiebreakBonus:!!d.get('tiebreakBonus'),buyIn:d.get('buyIn')?num(d.get('buyIn')):null,payout:PAYL.map((_,i)=>d.get('pay'+i)===''?null:Math.round(num(d.get('pay'+i))))});closeModal();toast('Uloženo')};
     $('delT')&&($('delT').onclick=()=>delTour(id))}
-function delTour(id){const t=S.tours[id];if(!t)return;ask('Opravdu smazat turnaj „'+t.name+'“? Nejde to vrátit.',async()=>{closeModal();if(S.settings.liveId===id)await save('settings/main',{liveId:''});await save('tournaments/'+id,null,'del');location.hash='turnaje'})}
-async function startLive(id){const t=S.tours[id];if(!t)return;const old=S.settings.liveId;if(old&&old!==id&&S.tours[old])await save('tournaments/'+old,{status:'planned'});await save('tournaments/'+id,{status:'live',live:{gameIndex:0,level:0,running:false,remaining:num(t.levelMin,15)*60000}});await save('settings/main',{liveId:id});location.hash='zive'}
+function delTour(id){const t=S.tours[id];if(!t)return;ask('Opravdu smazat turnaj „'+t.name+'“? Nejde to vrátit.',async()=>{closeModal();await cmd('DeleteTournament',{tournamentId:id});location.hash='turnaje'})}
+async function startLive(id){if(!S.tours[id])return;await cmd('StartLiveTable',{tournamentId:id});location.hash='zive'}
 function vTour(id){
   const t=S.tours[id];if(!t)return '<div class="empty">Turnaj nenalezen.</div>';
   const e=evalT(t);const adm=S.admin;const ed=false;
@@ -334,12 +334,12 @@ function jackWinModal(){const J=jackpot();const ps=Object.values(S.players).filt
   <div class="row"><button class="btn">Vyplatit jackpot</button><button type="button" class="btn ghost" id="jfx">Zrušit</button></div></form>`);
   const f=$('jf');$('jfx').onclick=closeModal;
   f.onsubmit=async ev=>{ev.preventDefault();const who=f.elements.pid.value;if(!who){toast('Vyber hráče');return}if(J.bal<=0){toast('Jackpot je prázdný');return}
-    const id='j'+pid();await save('jackpot/'+id,{id,pid:who,tid:f.elements.tid.value,amount:J.bal,ts:Date.now()},'set');closeModal();toast(`${pname(who)} vyhrává ${kc(J.bal)}!`)}}
+    const r=await cmd('PayOutJackpot',{playerId:who,tournamentId:f.elements.tid.value});closeModal();toast(`${pname(who)} vyhrává ${kc(r.data.amount)}!`)}}
 function jackSetModal(){openModal('Nastavení jackpotu',`<form class="form" id="jsf"><label>Příspěvek na hráče a turnaj (Kč)<input name="fee" type="number" min="0" step="10" value="${jFee()}"></label><label>Počáteční stav banku (Kč)<input name="start" type="number" min="0" step="50" value="${num(S.settings.jackpotStart)}"></label><p class="small mut" style="margin:0">Příspěvek se použije pro nově založené turnaje. Počáteční stav se hodí, pokud už v jackpotu nějaké peníze jsou.</p>
   ${Object.keys(S.jack).length?`<details><summary>Výplaty</summary>${Object.values(S.jack).sort((a,b)=>b.ts-a.ts).map(w=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">${pa(w.pid,24)}<span>${kc(w.amount)}</span><button type="button" class="btn ghost sm" data-jdel="${esc(w.id)}">Smazat</button></div>`).join('')}</details>`:''}
   <div class="row"><button class="btn">Uložit</button><button type="button" class="btn ghost" id="jsx">Zrušit</button></div></form>`);
-  const f=$('jsf');$('jsx').onclick=closeModal;f.querySelectorAll('[data-jdel]').forEach(b=>b.onclick=()=>{closeModal();ask('Smazat tuto výplatu jackpotu? Peníze se vrátí do banku.',()=>save('jackpot/'+b.dataset.jdel,null,'del'))});
-  f.onsubmit=async ev=>{ev.preventDefault();await save('settings/main',{jackpotFee:Math.max(0,num(f.elements.fee.value,50)),jackpotStart:Math.max(0,num(f.elements.start.value))});closeModal();toast('Uloženo')}}
+  const f=$('jsf');$('jsx').onclick=closeModal;f.querySelectorAll('[data-jdel]').forEach(b=>b.onclick=()=>{closeModal();ask('Smazat tuto výplatu jackpotu? Peníze se vrátí do banku.',()=>cmd('DeleteJackpotPayout',{payoutId:b.dataset.jdel}).catch(()=>{}))});
+  f.onsubmit=async ev=>{ev.preventDefault();await cmd('UpdateJackpotSettings',{fee:Math.max(0,Math.round(num(f.elements.fee.value,50))),start:Math.max(0,Math.round(num(f.elements.start.value)))});closeModal();toast('Uloženo')}}
 
 /* ---------- typy her ---------- */
 const allGames=()=>{const o={...S.games};Object.values(S.props).forEach(p=>{if(!o[p.id])o[p.id]={...p,novinka:true,proposal:true,order:1000+num(p.ts)/1e13}});return o};
@@ -365,9 +365,9 @@ function rtApply(ta,kind){const v=ta.value;let a=ta.selectionStart,b=ta.selectio
   ta.focus();ta.dispatchEvent(new Event('input'))}
 function openProp(g){if(!myPlayer()&&!S.admin){toast(S.uid?'Návrhy můžou posílat jen schválení hráči':'Nejdřív se přihlas');if(!S.uid)openAuth('log');return}openModal(g?'Upravit návrh':'Navrhnout vlastní hru',propForm(g));const f=$('pf');$('pfx').onclick=closeModal;
   bindEditor(f);
-  $('pfdel')&&($('pfdel').onclick=()=>{closeModal();ask('Smazat návrh hry „'+g.name+'“?',()=>save('proposals/'+g.id,null,'del'))});
-  f.onsubmit=async ev=>{ev.preventDefault();const id=f.elements.id.value||'n'+pid();const me=myPlayer();const old=S.props[id]||{};
-    await save('proposals/'+id,{id,name:f.elements.name.value.trim(),bonus:f.elements.bonus.value.trim(),rules:propRules(f),by:old.by||me?.id||null,uid:old.uid||S.uid||null,ts:old.ts||Date.now()},'set');closeModal();toast('Návrh uložen – teď se o něm hlasuje');location.hash='hry'}}
+  $('pfdel')&&($('pfdel').onclick=()=>{closeModal();ask('Smazat návrh hry „'+g.name+'“?',()=>cmd('DeleteProposal',{proposalId:g.id}).catch(()=>{}))});
+  f.onsubmit=async ev=>{ev.preventDefault();
+    await cmd('SaveProposal',{proposalId:f.elements.id.value||null,name:f.elements.name.value.trim(),bonus:f.elements.bonus.value.trim(),rules:propRules(f)});closeModal();toast('Návrh uložen – teď se o něm hlasuje');location.hash='hry'}}
 
 function authArt(){const spade='M0 -22 C-6 -10 -22 -4 -22 8 C-22 18 -12 22 -4 16 C-5 22 -8 27 -12 30 L12 30 C8 27 5 22 4 16 C12 22 22 18 22 8 C22 -4 6 -10 0 -22Z',club='CLUB',heart='M0 18 C-26 0 -20 -20 -8 -20 C-3 -20 0 -15 0 -12 C0 -15 3 -20 8 -20 C20 -20 26 0 0 18Z',diamond='M0 -20 L14 0 L0 20 L-14 0Z';
   const card=(x,y,r,sym,red,cls,sc=1)=>`<g class="af ${cls}" transform="translate(${x} ${y}) rotate(${r}) scale(${sc})"><rect x="-38" y="-52" width="76" height="104" rx="9" fill="url(#acard)" stroke="#E6C27A" stroke-opacity=".5"/>${sym==='CLUB'?`<g fill="#14181C" transform="scale(1.1)"><circle cy="-12" r="9.5"/><circle cx="-11" cy="3" r="9.5"/><circle cx="11" cy="3" r="9.5"/><path d="M-2 0h4l4 22h-12z"/></g>`:`<path d="${sym}" fill="${red?'#B8322A':'#14181C'}" transform="scale(1.15)"/>`}</g>`;
@@ -396,7 +396,10 @@ function openAuth(mode){const reg=mode==='reg';
     <div class="astep s2" hidden><label>E-mail<input name="email" type="email" autocomplete="email"></label><label>Heslo<input name="pw" type="password" minlength="8" autocomplete="new-password"></label><label>Heslo znovu<input name="pw2" type="password" minlength="8" autocomplete="new-password"></label>
     <p class="small mut" style="margin:0">Registraci ještě schválí správce ligy – pak můžeš hlasovat a hrát v turnajích.</p>
     <div class="row" style="gap:10px;flex-wrap:nowrap"><button type="button" class="btn ghost" id="aBack">Zpět</button><button class="btn ablock" style="flex:1">Zaregistrovat</button></div></div></form>`;
-  const logHtml=`<form class="form" id="af"><label>Přezdívka nebo e-mail<input name="login" required autocomplete="username" autocapitalize="off"></label>
+  const nicks=Object.values(S.players).filter(p=>!p.hidden).sort((a,b)=>a.nick.localeCompare(b.nick,'cs'));
+  const logHtml=`<form class="form" id="af"><label class="lgnick">Přezdívka<select name="login"><option value="">– vyber svou přezdívku –</option>${nicks.map(p=>`<option value="${esc(p.nick)}">${esc(p.nick)}</option>`).join('')}</select></label>
+    <label class="lgmail" hidden>E-mail<input name="loginEmail" type="email" autocomplete="username" autocapitalize="off"></label>
+    <a href="#" id="lgMode" class="small">Přihlásit se e-mailem</a>
     <label>Heslo<input name="pw" type="password" required autocomplete="current-password"></label>
     <button class="btn ablock" id="lgBtn">Přihlásit se</button><p class="small mut" style="margin:0"><a href="#" id="lgForgot">Zapomenuté heslo?</a> · V lize hraješ, ale heslo ještě nemáš? Požádej správce ligy o odkaz pro přihlášení.</p></form>`;
   openModal(reg?'Registrace':'Přihlášení',`<div class="auth"><div class="aleft"><div class="acol" role="img" aria-label="Zlatá koruna, karty, kostka a žetony"></div></div>
@@ -415,28 +418,32 @@ function openAuth(mode){const reg=mode==='reg';
     f.onsubmit=async ev=>{ev.preventDefault();const pw=f.pw.value,em=f.email.value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){toast('Zadej platný e-mail');return}
       if(pw.length<8){toast('Heslo musí mít aspoň 8 znaků');return}if(pw!==f.pw2.value){toast('Hesla se neshodují');return}
       busy(true);try{await wplay.register({nick:f.nick.value.trim(),avatar:+f.avatar.value,email:em,password:pw});authDone('Registrace hotová – počkej na schválení správcem ligy.')}catch(e){busy(false);toast(e.message||'Registrace se nepovedla')}}}
-  else{$('lgForgot').onclick=e=>{e.preventDefault();forgotModal(f.login.value.includes('@')?f.login.value.trim():'')};f.onsubmit=async ev=>{ev.preventDefault();const l=f.login.value.trim();if(!l||!f.pw.value){toast('Vyplň přezdívku a heslo');return}
+  else{let byMail=false;$('lgMode').onclick=e=>{e.preventDefault();byMail=!byMail;f.querySelector('.lgnick').hidden=byMail;f.querySelector('.lgmail').hidden=!byMail;$('lgMode').textContent=byMail?'Přihlásit se přezdívkou':'Přihlásit se e-mailem';(byMail?f.loginEmail:f.login).focus()};
+    $('lgForgot').onclick=e=>{e.preventDefault();forgotModal(f.loginEmail.value.trim())};f.onsubmit=async ev=>{ev.preventDefault();const l=(byMail?f.loginEmail.value:f.login.value).trim();if(!l||!f.pw.value){toast('Vyplň přezdívku a heslo');return}
       busy(true);try{await wplay.login(l,f.pw.value);authDone('Přihlášeno – vítej zpátky!')}catch(e){busy(false);toast(e.message||'Přihlášení se nepovedlo')}}}}
 function forgotModal(em){openModal('Zapomenuté heslo',`<form class="form" id="fgf"><p style="margin:0">Zadej e-mail, který máš u svého hráčského profilu. Pošleme ti odkaz pro nastavení nového hesla.</p><label>E-mail<input name="email" type="email" autocomplete="email" required value="${esc(em)}"></label><div class="row"><button class="btn">Poslat odkaz</button><button type="button" class="btn ghost" id="fgx">Zrušit</button></div></form>`);
   const f=$('fgf');$('fgx').onclick=closeModal;f.onsubmit=async ev=>{ev.preventDefault();try{await wplay.forgot(f.email.value.trim());closeModal();toast('Pokud k e-mailu existuje účet, poslali jsme na něj odkaz.')}catch(e){toast(e.message)}}}
+function pwModal(){openModal('Změnit heslo',`<form class="form" id="cpf"><label>Současné heslo<input name="cur" type="password" autocomplete="current-password" required></label><label>Nové heslo<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><label>Nové heslo znovu<input name="pw2" type="password" minlength="8" autocomplete="new-password" required></label><div class="row"><button class="btn">Změnit heslo</button><button type="button" class="btn ghost" id="cpx">Zrušit</button></div></form>`);
+  const f=$('cpf');$('cpx').onclick=closeModal;f.onsubmit=async ev=>{ev.preventDefault();if(f.pw.value.length<8){toast('Nové heslo musí mít aspoň 8 znaků');return}if(f.pw.value!==f.pw2.value){toast('Hesla se neshodují');return}
+    try{await wplay.changePassword(f.cur.value,f.pw.value);closeModal();toast('Heslo změněno')}catch(e){toast(e.message||'Změna hesla se nepovedla')}}}
 async function openClaim(token){let info;try{info=await wplay.peekClaim(token)}catch(e){toast(e.message||'Odkaz je neplatný');history.replaceState(null,'','#domu');route();return}
-  openModal('Přihlášení do ligy',`<form class="form" id="cf"><div class="row" style="gap:16px">${av(info.player,64)}<div><div style="font-size:20px;font-weight:600">${esc(info.player.nick)}</div><div class="small mut">${info.email?'Nastav si nové heslo.':'Propoj svůj hráčský profil s e-mailem a heslem.'}</div></div></div>
+  openModal('Přihlášení do ligy',`<form class="form" id="cf"><div class="row" style="gap:16px">${info.player?av(info.player,64):''}<div><div style="font-size:20px;font-weight:600">${esc(info.player?.nick||info.email||'')}</div><div class="small mut">${info.email?'Nastav si nové heslo.':'Propoj svůj hráčský profil s e-mailem a heslem.'}</div></div></div>
   <label>E-mail<input name="email" type="email" autocomplete="email" required value="${esc(info.email||'')}"></label><label>Heslo<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label><label>Heslo znovu<input name="pw2" type="password" minlength="8" autocomplete="new-password" required></label>
   <button class="btn ablock">Uložit a přihlásit</button></form>`,()=>{if(location.hash.startsWith('#claim-'))history.replaceState(null,'','#domu')});
   const f=$('cf');f.onsubmit=async ev=>{ev.preventDefault();if(f.pw.value.length<8){toast('Heslo musí mít aspoň 8 znaků');return}if(f.pw.value!==f.pw2.value){toast('Hesla se neshodují');return}
     try{await wplay.claim({token,email:f.email.value.trim(),password:f.pw.value});authDone('Vítej u stolu!')}catch(e){toast(e.message||'Nepovedlo se')}}}
-async function claimLinkModal(pid){const p=S.players[pid];if(!p)return;let r;try{r=await wplay.claimLink(pid)}catch(e){toast(e.message);return}
+async function claimLinkModal(pid){const p=S.players[pid];if(!p)return;let r;try{r=(await wplay.cmd('IssueClaimLink',{playerId:pid})).data}catch(e){toast(e.message);return}
   openModal('Odkaz pro přihlášení',`<p style="margin-top:0">Pošli tento odkaz hráči <b>${esc(p.nick)}</b>. Nastaví si přes něj e-mail a heslo (funguje jednou, platí do ${esc(fdate(r.expires))}). Starší odkazy pro tohoto hráče přestanou platit.</p><input id="clurl" readonly value="${esc(r.url)}"><div class="row" style="margin-top:14px"><button class="btn" id="clcopy">Zkopírovat</button>${r.email?`<button class="btn ghost" id="clmail">Poslat na ${esc(r.email)}</button>`:''}<button class="btn ghost" id="clx">Zavřít</button></div>`);
   $('clurl').onfocus=e=>e.target.select();$('clx').onclick=closeModal;
-  $('clmail')&&($('clmail').onclick=async()=>{try{const s=await wplay.claimLink(pid,true);r.url=s.url;$('clurl').value=s.url;toast(s.sent?'Odkaz odeslán e-mailem':'E-mail se nepodařilo odeslat – pošli odkaz ručně')}catch(e){toast(e.message)}});
+  $('clmail')&&($('clmail').onclick=async()=>{try{const s=(await wplay.cmd('IssueClaimLink',{playerId:pid,send:true})).data;r.url=s.url;$('clurl').value=s.url;toast(s.sent?'Odkaz se posílá e-mailem':'E-mail hráče neznáme – pošli odkaz ručně')}catch(e){toast(e.message)}});
   $('clcopy').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);toast('Odkaz zkopírován')}catch(e){$('clurl').select();toast('Zkopíruj odkaz ručně')}}}
-async function approvePlayer(pid){try{await wplay.approve(pid);toast(`${pname(pid)} schválen – vítej v lize!`)}catch(e){toast(e.message)}}
+async function approvePlayer(pid){try{await wplay.cmd('ApprovePlayer',{playerId:pid});toast(`${pname(pid)} schválen – vítej v lize!`)}catch(e){toast(e.message)}}
 function vProfile(){const me=myPlayer();const pend=Object.values(S.players).find(p=>S.uid&&p.uid===S.uid&&p.pending);const mine=Object.values(S.props).filter(p=>S.uid&&p.uid===S.uid);
   if(!S.uid)return `<h1>Můj profil</h1><div class="card" style="display:flex;flex-direction:column;gap:18px"><div><div style="font-size:20px;font-weight:600">Nejsi přihlášený</div><p class="mut" style="margin:6px 0 0">Jsi v lize nový? Zaregistruj se. Pokud už v lize hraješ a nemáš heslo, požádej správce ligy o odkaz pro přihlášení.</p></div><div class="pjoin"><div class="pj"><b>Jsem nový hráč</b><button class="btn" id="regMe">Zaregistrovat se</button></div><div class="pj"><b>Už v lize hraju</b><button class="btn ghost" id="logMe">Přihlásit se</button></div></div></div>`;
-  return `<h1>Můj profil</h1>${me?`<div class="card row" style="gap:18px;align-items:center">${av(me,72)}<div style="flex:1"><div style="font-size:22px;font-weight:600">${esc(me.nick)}</div><a class="pl small" href="#hrac-${esc(me.id)}">Moje statistiky →</a></div><button class="btn ghost" id="profEdit">Upravit přezdívku a avatara</button></div>`:pend?`<div class="card row" style="gap:18px;align-items:center">${av(pend,72)}<div style="flex:1"><div style="font-size:22px;font-weight:600">${esc(pend.nick)}</div><p class="mut" style="margin:4px 0 0">Registrace čeká na schválení správcem ligy.</p></div></div>`:`<div class="card"><div style="font-size:20px;font-weight:600">Účet zatím nemá hráčský profil</div><p class="mut" style="margin:6px 0 0">${S.admin?'Jsi přihlášený jako správce ligy.':'Požádej správce ligy o odkaz pro přihlášení ke svému profilu.'}</p></div>`}
+  return `<h1>Můj profil</h1>${me?`<div class="card row" style="gap:18px;align-items:center">${av(me,72)}<div style="flex:1"><div style="font-size:22px;font-weight:600">${esc(me.nick)}</div><a class="pl small" href="#hrac-${esc(me.id)}">Moje statistiky →</a>${wplay.me()?.email?`<div class="small mut" style="margin-top:4px">${esc(wplay.me().email)}</div>`:''}</div><button class="btn ghost" id="profEdit">Upravit přezdívku a avatara</button></div>`:pend?`<div class="card row" style="gap:18px;align-items:center">${av(pend,72)}<div style="flex:1"><div style="font-size:22px;font-weight:600">${esc(pend.nick)}</div><p class="mut" style="margin:4px 0 0">Registrace čeká na schválení správcem ligy.</p></div></div>`:`<div class="card"><div style="font-size:20px;font-weight:600">Účet zatím nemá hráčský profil</div><p class="mut" style="margin:6px 0 0">${S.admin?'Jsi přihlášený jako správce ligy.':'Požádej správce ligy o odkaz pro přihlášení ke svému profilu.'}</p></div>`}
   <section style="display:flex;flex-direction:column;gap:16px"><div class="row" style="justify-content:space-between"><h2>Vlastní hra</h2>${me?'<button class="btn" id="propNew">+ Navrhnout vlastní hru</button>':''}</div><p class="mut" style="margin:0">Máš nápad na novou hru? Navrhni ji. Ostatní o ní hlasují a do turnajů se zařadí, až ji schválí většina hráčů.</p>
   ${mine.length?`<div style="display:flex;flex-direction:column;gap:8px">${mine.map(p=>{const V=gameVotes(p);return `<div class="card row" style="justify-content:space-between;padding:14px 18px"><b>${esc(p.name)}</b><span class="row" style="gap:12px"><span class="small mut">ANO ${V.yes} · NE ${V.no} · potřeba ${V.need}</span><button class="btn ghost sm" data-pe="${esc(p.id)}">Upravit</button></span></div>`}).join('')}</div>`:''}</section>
-  <div class="row" style="gap:14px"><button class="btn ghost" id="logout">Odhlásit se</button>${S.admin?'<span class="small mut">Přihlášen jako správce ligy</span>':''}</div>`}
+  <div class="row" style="gap:14px"><button class="btn ghost" id="pwChange">Změnit heslo</button><button class="btn ghost" id="logout">Odhlásit se</button>${S.admin?'<span class="small mut">Přihlášen jako správce ligy</span>':''}</div>`}
 
 function gameVotes(g){const ps=Object.values(S.players).filter(p=>!p.hidden);const N=ps.length;const by={};
   Object.entries(S.votes).filter(([k])=>k.startsWith('p_')).forEach(([k,d])=>{const v=d?.v?.[g.id];if(d.pid&&(v===1||v===0))by[d.pid]=v});
@@ -444,7 +451,7 @@ function gameVotes(g){const ps=Object.values(S.players).filter(p=>!p.hidden);con
   const vals=ps.map(p=>by[p.id]);const yes=vals.filter(v=>v===1).length,no=vals.filter(v=>v===0).length;const need=Math.floor(N/2)+1;
   return{ps,by,yes,no,N,need,status:yes>=need?'approved':no>=need?'rejected':'voting'}}
 const gameOk=g=>!g.novinka||gameVotes(g).status==='approved';
-async function castVote(gid,pid,val){const id=pid;const old=S.votes[id]||{};const v={...(old.v||{})};if(v[gid]===val)delete v[gid];else v[gid]=val;await save('votes/'+id,{pid,v},'set')}
+async function castVote(gid,pid,val){await cmd('CastVote',{gameId:gid,value:val})}
 function voteBox(g){const V=gameVotes(g);const me=myPlayer();const who=me?me.id:'';const mv=who?V.by[who]:undefined;
   const head=V.status==='approved'?`<div class="vstat ok">${icon('check',16)}Odhlasováno – hra se bude hrát</div>`:V.status==='rejected'?`<div class="vstat no">${icon('x',16)}Zamítnuto – hra se hrát nebude</div>`:`<div class="vstat">Bude se hra hrát? <span class="mut">Schválí ji ${V.need} hlasů ANO z ${V.N}.</span></div>`;
   const ys=V.ps.filter(p=>V.by[p.id]===1),ns=V.ps.filter(p=>V.by[p.id]===0);const avs=l=>l.map(p=>`<span class="vav" data-tip="${esc(p.nick)}">${av(p,30)}</span>`).join('');
@@ -532,7 +539,7 @@ function vGames(){
 
 function gameForm(g){g=g||{};return `<form class="form" id="gf"><input type="hidden" name="id" value="${esc(g.id||'')}">${edFields(g)}<label class="row" style="gap:10px;flex-direction:row;align-items:center"><input type="checkbox" name="novinka" ${g.novinka?'checked':''} style="width:auto;min-height:0"> Novinka – nechat o hře hlasovat (hraje se, až ji schválí většina)</label><div class="row"><button class="btn">Uložit hru</button><button type="button" class="btn ghost" id="gfx">Zrušit</button></div></form>`}
 function openGame(g){openModal(g?'Upravit hru: '+g.name:'Nová hra',gameForm(g));const f=$('gf');$('gfx').onclick=closeModal;bindEditor(f);
-  f.onsubmit=async ev=>{ev.preventDefault();const id=f.elements.id.value||'g'+pid();await save('games/'+id,{id,name:f.elements.name.value.trim(),bonus:f.elements.bonus.value.trim(),rules:propRules(f),novinka:f.elements.novinka.checked,order:S.games[id]?.order??Object.keys(S.games).length+1});closeModal();toast('Hra uložena')}}
+  f.onsubmit=async ev=>{ev.preventDefault();await cmd('SaveGame',{gameId:f.elements.id.value||null,name:f.elements.name.value.trim(),bonus:f.elements.bonus.value.trim(),rules:propRules(f),novinka:f.elements.novinka.checked});closeModal();toast('Hra uložena')}}
 
 /* ---------- registrace ---------- */
 function regForm(p,prof){
@@ -549,19 +556,16 @@ function vRegOld(){
 }
 
 /* ---------- události ---------- */
-const Q={};async function save(path,data,mode='merge'){
-  if(!S.db){toast('Databáze není dostupná');return}
-  const q=Q[path]||Promise.resolve();
-  Q[path]=q.then(async()=>{try{const r=S.db.doc(path);if(mode==='set')await r.set(data);else if(mode==='del')await r.delete();else{const ex=await r.get();ex.exists?await r.update(data):await r.set(data)}}catch(e){toast(e?.message||(e?.code==='invalid_argument'?'Nemáš oprávnění k zápisu':'Uložení se nepovedlo'));throw e}});
-  return Q[path];
-}
+/* Every change is an intent command (docs/DOMAIN.md); commands on the same tournament run in order. */
+const Q={};function cmd(name,payload){const key=payload?.tournamentId||name;const q=(Q[key]||Promise.resolve()).catch(()=>{});
+  return Q[key]=q.then(()=>wplay.cmd(name,payload)).catch(e=>{toast(e?.message||'Uložení se nepovedlo');throw e})}
 const ask=(msg,fn)=>{const b=document.createElement('div');b.className='card';b.style.cssText='position:fixed;inset:auto 16px 16px 16px;max-width:420px;margin:auto;z-index:60;border-color:var(--red)';b.innerHTML=`<p style="margin-top:0">${esc(msg)}</p><div class="row"><button class="btn red">Ano</button><button class="btn ghost">Ne</button></div>`;document.body.append(b);const[y,n]=b.querySelectorAll('button');y.onclick=()=>{b.remove();fn()};n.onclick=()=>b.remove();y.focus()};
 function bind(base,id){
   const app=$('app');
   app.querySelectorAll('.ydd').forEach(d=>{const b=d.querySelector('.ybtn'),m=d.querySelector('.ymenu');b.onclick=e=>{e.stopPropagation();const o=m.hidden;document.querySelectorAll('.ymenu').forEach(x=>x.hidden=true);m.hidden=!o;b.setAttribute('aria-expanded',o);if(o){const r=b.getBoundingClientRect();const h=m.offsetHeight;m.style.left=(r.right-m.offsetWidth)+'px';m.style.top=(r.bottom+6+h>innerHeight?r.top-6-h:r.bottom+6)+'px'}}});app.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{S.year=b.dataset.year;try{localStorage.setItem('hl-year',S.year)}catch(e){};route.keep=null;rerender()});
   if(base==='zive'){$('phStart')&&($('phStart').onclick=()=>{const nx=Object.values(S.tours).filter(x=>x.status!=='done').sort((a,b)=>num(b.createdAt)-num(a.createdAt)||String(b.date||'').localeCompare(String(a.date||'')))[0];if(nx)startLive(nx.id)});$('phNew')&&($('phNew').onclick=()=>{location.hash='turnaje';setTimeout(()=>$('newT')&&$('newT').click(),300)});$('demoBtn')&&($('demoBtn').onclick=()=>{const src=tourList().filter(t=>t.status==='done').slice(-1)[0];if(!src){toast('Zatím není z čeho udělat náhled');return}
       const g0=src.gameIds[0];const sc={};Object.keys(src.scores||{}).forEach(p=>sc[p]={[g0]:src.scores[p]?.[g0]??null});
-      S.demoT={...src,_demo:true,status:'live',scores:sc,bonus:{},live:{gameIndex:1,level:3,running:true,startedAt:Date.now()-(num(src.levelMin,15)*60000-262000)}};S.demo=true;route.keep=null;rerender()});
+      S.demoT={...src,_demo:true,status:'live',scores:sc,bonus:{},live:{gameIndex:1,level:3,running:true,startedAt:wplay.now()-(num(src.levelMin,15)*60000-262000)}};S.demo=true;route.keep=null;rerender()});
     $('demoOff')&&($('demoOff').onclick=()=>{S.demo=false;S.demoT=null;route.keep=null;rerender()});
     app.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>liveAct('time:'+b.dataset.time));
     app.querySelectorAll('[data-elim]').forEach(b=>b.onclick=()=>{const p=b.dataset.elim;const L=liveState(liveT());L.out.includes(p)?undoPopup(p):elimPopup(p)});
@@ -593,40 +597,41 @@ function bind(base,id){
     f.querySelectorAll('[name=buyIn]').forEach(r=>r.onchange=()=>{f.dataset.touched='';recalc(true)});
     PAYL.forEach((_,i)=>f['pay'+i].oninput=()=>{f.dataset.touched='1';if(i<2){const pot=num(f.querySelector('[name=buyIn]:checked')?.value)*f.querySelectorAll('.chip[data-p].on').length;const ng=Math.max(1,gord.length);f.pay2.value=Math.max(0,Math.floor((pot-num(f.pay0.value)-num(f.pay1.value))/ng/10)*10)}recalc(false)});recalc(true);
     f.onsubmit=async ev=>{ev.preventDefault();const d=new FormData(f);const ps=[...f.querySelectorAll('.chip[data-p].on')].map(c=>c.dataset.p);if(ps.length<2){toast('Vyber alespoň 2 hráče');return}if(!gord.length){toast('Vyber alespoň jednu hru');return}
-      const id='t'+pid();const t={id,jackpotFee:num(S.settings.jackpotFee,50),createdAt:Date.now(),name:d.get('name').trim(),date:d.get('date'),gameIds:[...gord],playerIds:ps,scores:{},bonus:{},status:'planned',league:!!d.get('league'),levelMin:num(d.get('levelMin'),15),blinds:d.get('blinds'),seq:Math.max(0,...tourList().map(t=>num(t.seq)))+1,live:{gameIndex:0,level:0,running:false},buyIn:num(d.get('buyIn'),1000),payout:PAYL.map((_,i)=>d.get('pay'+i)===''?null:num(d.get('pay'+i)))};
-      await save('tournaments/'+id,t,'set');
-      if(t.payout.every(v=>v!==null)&&f.paymode.value==='custom')await save('settings/main',{paySplit2:pcs()}).catch(()=>{});closeModal();location.hash='turnaj-'+id}};
+      const pay=PAYL.map((_,i)=>d.get('pay'+i)===''?null:Math.round(num(d.get('pay'+i))));const custom=f.paymode.value==='custom'&&pay.every(v=>v!==null);
+      const r=await cmd('CreateTournament',{name:d.get('name').trim(),date:d.get('date')||'',gameIds:[...gord],playerIds:ps,league:!!d.get('league'),levelMin:num(d.get('levelMin'),15),blinds:d.get('blinds'),buyIn:num(d.get('buyIn'),1000),payout:pay,...(custom?{paySplit:pcs()}:{})});
+      closeModal();location.hash='turnaj-'+r.data.id}};
   if(base==='turnaj'){const t=S.tours[id];if(!t)return;
     bindScores(app,id);
     $('goLive')&&($('goLive').onclick=()=>startLive(id));
-    $('finish')&&($('finish').onclick=async()=>{await save('tournaments/'+id,{status:'done',live:{running:false}});if(S.settings.liveId===id)await save('settings/main',{liveId:''});toast('Turnaj ukončen a započten do statistik')});
+    $('finish')&&($('finish').onclick=async()=>{await cmd('FinishTournament',{tournamentId:id});toast('Turnaj ukončen a započten do statistik')});
     $('reopen')&&($('reopen').onclick=()=>openScores(id));$('editSc')&&($('editSc').onclick=()=>openScores(id));
     $('setT')&&($('setT').onclick=()=>editTour(id))}
   if(base==='jackpot'||base==='hry'){$('jAll')&&($('jAll').onclick=()=>{S.jAll=!S.jAll;route.keep=null;rerender()});$('jWin')&&($('jWin').onclick=jackWinModal);$('jSet')&&($('jSet').onclick=jackSetModal)}
   if(base==='hry'||base==='jackpot'){$('propNew')&&($('propNew').onclick=()=>openProp());app.querySelectorAll('[data-pe]').forEach(b=>b.onclick=e=>{e.preventDefault();openProp(S.props[b.dataset.pe])});app.querySelectorAll('[data-voteas]').forEach(x=>x.onchange=()=>{S.voteAs=x.value;route.keep=null;rerender()});app.querySelectorAll('[data-vote]').forEach(b=>b.onclick=e=>{e.preventDefault();const[g,p,v]=b.dataset.vote.split('|');castVote(g,p,+v).catch(()=>{})});$('newG')&&($('newG').onclick=()=>openGame());app.querySelectorAll('[data-ge]').forEach(b=>b.onclick=()=>openGame(S.games[b.dataset.ge]))}
   if(base==='hraci'&&$('newP'))$('newP').onclick=()=>{openModal('Nový hráč',regForm());bindReg(false)};
-  if(base==='profil'){$('regMe')&&($('regMe').onclick=()=>openAuth('reg'));$('logMe')&&($('logMe').onclick=()=>openAuth('log'));$('linkBtn')&&($('linkBtn').onclick=async()=>{const v=$('linkMe').value;if(!v){toast('Vyber hráče');return}await save('players/'+v,{uid:S.uid});toast('Přihlášeno – profil propojen')});$('propNew')&&($('propNew').onclick=()=>openProp());app.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>openProp(S.props[b.dataset.pe]));$('profEdit')&&($('profEdit').onclick=()=>{openModal('Upravit profil',regForm(myPlayer(),true));bindReg()})}
+  if(base==='profil'){$('regMe')&&($('regMe').onclick=()=>openAuth('reg'));$('logMe')&&($('logMe').onclick=()=>openAuth('log'));$('propNew')&&($('propNew').onclick=()=>openProp());app.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>openProp(S.props[b.dataset.pe]));$('profEdit')&&($('profEdit').onclick=()=>{openModal('Upravit profil',regForm(myPlayer(),true));bindReg()})}
   if(base==='registrace'&&$('modal').hidden){if(S.admin){openModal('Nový hráč',regForm(),()=>{if(location.hash==='#registrace')location.hash='hraci'});bindReg(false)}else openAuth('reg')}
   $('editP')&&($('editP').onclick=()=>{openModal('Upravit profil',regForm(S.players[id]));bindReg()});
   $('claimP')&&($('claimP').onclick=()=>claimLinkModal(id));$('approveP')&&($('approveP').onclick=()=>approvePlayer(id));
   app.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>approvePlayer(b.dataset.approve));
-  app.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>ask('Zamítnout registraci hráče '+pname(b.dataset.reject)+'?',()=>save('players/'+b.dataset.reject,null,'del')));
+  app.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>ask('Zamítnout registraci hráče '+pname(b.dataset.reject)+'?',()=>cmd('RejectRegistration',{playerId:b.dataset.reject}).catch(()=>{})));
   if(base==='claim'&&id&&bind.claim!==id){bind.claim=id;openClaim(id)}
+  $('pwChange')&&($('pwChange').onclick=pwModal);
   $('logout')&&($('logout').onclick=async()=>{await wplay.logout();try{sessionStorage.setItem('hl-flash','Odhlášeno')}catch(e){}location.hash='domu';location.reload()});
 }
 function bindScores(root,id){
-  root.querySelectorAll('select[data-s]').forEach(s=>s.onchange=()=>{const[p,g]=s.dataset.s.split('|');const v=s.value===''?null:+s.value;save('tournaments/'+id,{scores:{[p]:{[g]:v}}})});
-  root.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[p,g,d]=b.dataset.b.split('|');const cur=num(S.tours[id].bonus?.[p]?.[g]);const v=Math.max(0,cur+ +d);if(v!==cur)save('tournaments/'+id,{bonus:{[p]:{[g]:v}}})});
+  root.querySelectorAll('select[data-s]').forEach(s=>s.onchange=()=>{const[p,g]=s.dataset.s.split('|');const v=s.value===''?null:+s.value;cmd('RecordGameResult',{tournamentId:id,playerId:p,gameId:g,points:v}).catch(()=>{})});
+  root.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[p,g,d]=b.dataset.b.split('|');const cur=num(S.tours[id].bonus?.[p]?.[g]);const v=Math.max(0,cur+ +d);if(v!==cur)cmd('SetBonus',{tournamentId:id,playerId:p,gameId:g,bonus:v}).catch(()=>{})});
 }
 function openScores(id){const t=S.tours[id];openModal('Úprava výsledků – '+t.name,`<div id="msc"></div><div class="row" style="margin-top:18px"><button class="btn" id="mdone">Hotovo</button></div>`);const m=$('modal');m.dataset.tour=id;m.querySelector('.mbox').style.width='min(1180px,100%)';const ref=()=>{const box=$('msc');if(!box)return;box.innerHTML=scoreTable(S.tours[id],true);bindScores(box,id)};m._refresh=ref;ref();$('mdone').onclick=closeModal}
 function bindReg(link){  const rf=$('rf');if(!rf)return;{
     rf.querySelectorAll('#gp button').forEach(b=>b.onclick=()=>{rf.avatar.value=b.dataset.a;rf.querySelectorAll('#gp button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})});
     rf.onsubmit=async ev=>{ev.preventDefault();const nick=rf.nick.value.trim();const ex=rf.dataset.id;
       if(Object.values(S.players).some(p=>p.nick.toLowerCase()===nick.toLowerCase()&&p.id!==ex)){toast('Tahle přezdívka už existuje');return}
-      const id=ex||'p'+pid();if(rf.avatar.value===''){toast('Vyber si avatara');return}const data={id,nick,avatar:+rf.avatar.value};
-      await save('players/'+id,data);
+      if(rf.avatar.value===''){toast('Vyber si avatara');return}
+      const r=ex?await cmd('UpdatePlayerProfile',{playerId:ex,nick,avatar:+rf.avatar.value}):await cmd('CreatePlayer',{nick,avatar:+rf.avatar.value});const id=ex||r.data.id;
       const m=$('modal');m._onClose=null;closeModal();toast(ex?'Profil uložen':'Hráč zaregistrován');location.hash='hrac-'+id};
-    $('delP')&&($('delP').onclick=()=>ask('Smazat hráče? Jeho výsledky v turnajích zmizí ze statistik.',async()=>{const pidd=rf.dataset.id;closeModal();await save('players/'+pidd,null,'del');location.hash='hraci'}))}
+    $('delP')&&($('delP').onclick=()=>ask('Smazat hráče? Hráč se skryje, jeho výsledky zůstanou v historii.',async()=>{const pidd=rf.dataset.id;closeModal();await cmd('DeletePlayer',{playerId:pidd});location.hash='hraci'}))}
 }
 
 
