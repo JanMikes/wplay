@@ -64,6 +64,7 @@ final readonly class DocumentStore
     /** @param array<string, mixed> $data */
     public function put(string $collection, string $id, array $data): int
     {
+        Schema::validate($collection, $id, $data); // last line of defence: nothing invalid is ever stored
         $rev = $this->nextRev();
         $this->db->executeStatement(
             <<<'SQL'

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Command;
+namespace App\Console;
 
 use App\Doc\DeepMerge;
 use App\Doc\DocPath;

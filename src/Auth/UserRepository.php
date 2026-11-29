@@ -56,6 +56,11 @@ final readonly class UserRepository
         );
     }
 
+    public function delete(string $id): void
+    {
+        $this->db->executeStatement('DELETE FROM app_user WHERE id = ?', [$id]);
+    }
+
     public function unlinkPlayer(string $playerId): void
     {
         $this->db->executeStatement('UPDATE app_user SET player_id = NULL WHERE player_id = ?', [$playerId]);

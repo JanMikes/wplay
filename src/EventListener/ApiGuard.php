@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Bus\InvalidCommand;
 use App\Doc\AccessDenied;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final class ApiGuard
 {
-    /** Largest accepted request body. A tournament document is capped at 256 KiB by AccessPolicy. */
+    /** Largest accepted request body. No command payload comes anywhere near it. */
     public const int MAX_BODY_BYTES = 393_216;
 
     #[AsEventListener(event: KernelEvents::REQUEST, priority: 100)]
@@ -54,6 +55,8 @@ final class ApiGuard
         $e = $event->getThrowable();
         if ($e instanceof AccessDenied) {
             $event->setResponse(new JsonResponse(['code' => 'invalid_argument', 'message' => $e->getMessage() ?: 'Nemáš oprávnění.'], 403));
+        } elseif ($e instanceof InvalidCommand) {
+            $event->setResponse(new JsonResponse(['code' => 'invalid_argument', 'message' => $e->getMessage()], 400));
         } elseif ($e instanceof \JsonException) {
             $event->setResponse(new JsonResponse(['code' => 'invalid_argument', 'message' => 'Neplatný JSON.'], 400));
         } elseif ($e instanceof HttpExceptionInterface) {

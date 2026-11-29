@@ -4,45 +4,43 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Account\ChangePassword;
+use App\Account\ClaimProfile;
+use App\Account\RegisterPlayer;
+use App\Account\RequestPasswordReset;
 use App\Auth\ClaimTokens;
 use App\Auth\User;
 use App\Auth\UserRepository;
+use App\Bus\CommandBus;
+use App\Bus\Payload;
 use App\Doc\AccessDenied;
-use App\Doc\AccessPolicy;
-use App\Doc\DeepMerge;
 use App\Doc\DocumentStore;
 use App\Doc\Json;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use App\Mail\LeagueMailer;
 
-final class AuthController
+/** Account endpoints: HTTP concerns only (rate limit, sign-in); the logic lives in the handlers. */
+final readonly class AuthController
 {
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly DocumentStore $docs,
-        private readonly AccessPolicy $policy,
-        private readonly ClaimTokens $claims,
-        private readonly UserPasswordHasherInterface $hasher,
-        private readonly Security $security,
-        #[Autowire(service: 'limiter.account_ops')]
-        private readonly RateLimiterFactoryInterface $accountLimiter,
-        private readonly LeagueMailer $mailer,
+        private CommandBus $bus,
+        private ClaimTokens $tokens,
+        private UserRepository $users,
+        private DocumentStore $docs,
+        private Security $security,
+        #[Autowire(service: 'limiter.account_ops')] private RateLimiterFactoryInterface $limiter,
     ) {
     }
 
-    /** Handled by the json_login authenticator; this body only runs if it is misconfigured. */
+    /** Reached only when json_login did not handle the request (e.g. not a JSON body). */
     #[Route('/api/auth/login', name: 'api_login', methods: ['POST'])]
     public function login(): JsonResponse
     {
-        // Reached only when json_login did not handle the request (e.g. not a JSON body).
         return new JsonResponse(['code' => 'invalid_argument', 'message' => 'Neplatný požadavek.'], 400);
     }
 
@@ -53,44 +51,36 @@ final class AuthController
     }
 
     #[Route('/api/auth/register', methods: ['POST'])]
-    public function register(Request $request): Response
+    public function register(Request $request): JsonResponse
     {
         $this->throttle($request);
-        $in = $this->body($request);
-        $email = $this->validEmail($in['email'] ?? null, null);
-        $password = $this->validPassword($in['password'] ?? null);
 
-        $user = $this->docs->transactional(function (DocumentStore $docs) use ($in, $email, $password) {
-            $nick = $this->policy->validNick($in['nick'] ?? null, null);
-            $avatar = AccessPolicy::validAvatar($in['avatar'] ?? null);
-            $playerId = 'p'.bin2hex(random_bytes(4));
-            $user = new User(UserRepository::newId(), $email, '', [], $playerId);
-            $user->setPassword($this->hasher->hashPassword($user, $password));
-            $this->users->save($user);
-            // New self-registered players wait for an admin (hidden = out of votes, stats and tournament setup).
-            $docs->put('players', $playerId, ['id' => $playerId, 'nick' => $nick, 'avatar' => $avatar, 'uid' => $user->id, 'hidden' => true, 'pending' => true]);
-
-            return $user;
-        });
-        $this->mailer->registrationPending(trim((string) $in['nick']), (string) $user->playerId);
-
-        return $this->signIn($user);
+        return $this->signIn($this->bus->dispatch(RegisterPlayer::fromPayload($this->payload($request))));
     }
 
-    /** Always answers the same way, so it cannot be used to find out which e-mails have accounts. */
+    #[Route('/api/auth/claim', methods: ['POST'])]
+    public function claim(Request $request): JsonResponse
+    {
+        $this->throttle($request);
+
+        return $this->signIn($this->bus->dispatch(ClaimProfile::fromPayload($this->payload($request))));
+    }
+
+    /** Changes the own password, then signs this session in again (the old remember-me cookie is void). */
+    #[Route('/api/auth/password', methods: ['POST'])]
+    public function changePassword(Request $request): JsonResponse
+    {
+        $this->throttle($request);
+
+        return $this->signIn($this->bus->dispatch(ChangePassword::fromPayload($this->payload($request))));
+    }
+
+    /** Always the same answer, so it cannot reveal which e-mails have accounts. */
     #[Route('/api/auth/forgot', methods: ['POST'])]
     public function forgot(Request $request): JsonResponse
     {
         $this->throttle($request);
-        $email = $this->body($request)['email'] ?? null;
-        $user = \is_string($email) && '' !== trim($email) ? $this->users->findByEmail($email) : null;
-        $player = null === $user?->playerId ? null : $this->docs->get('players', $user->playerId);
-        if (null !== $user && null !== $user->email && null !== $player) {
-            // A reset link must not cancel a claim link an admin has just sent (anyone can trigger this).
-            $token = $this->claims->issue((string) $user->playerId, null, invalidateOthers: false);
-            $this->mailer->claimLink($user->email, (string) ($player['nick'] ?? ''), $this->mailer->link('/#claim-'.$token),
-                (new \DateTimeImmutable(ClaimTokens::TTL))->format('j. n. Y'), true, defer: true);
-        }
+        $this->bus->dispatch(RequestPasswordReset::fromPayload($this->payload($request)));
 
         return new JsonResponse(['ok' => true]);
     }
@@ -98,54 +88,24 @@ final class AuthController
     #[Route('/api/auth/claim/{token}', methods: ['GET'])]
     public function peekClaim(string $token): JsonResponse
     {
-        $playerId = $this->claims->peek($token);
+        $target = $this->tokens->peek($token) ?? throw new AccessDenied('Odkaz je neplatný nebo už vypršel.');
+        $user = null === $target['userId'] ? null : $this->users->find($target['userId']);
+        $playerId = $target['playerId'] ?? $user?->playerId;
         $player = null === $playerId ? null : $this->docs->get('players', $playerId);
-        if (null === $player) {
+        $user ??= null === $playerId ? null : $this->users->findByPlayer($playerId);
+        if (null === $player && null === $user) {
             throw new AccessDenied('Odkaz je neplatný nebo už vypršel.');
         }
-        $existing = $this->users->findByPlayer((string) $playerId);
 
         return new JsonResponse([
-            'player' => ['id' => $playerId, 'nick' => $player['nick'] ?? '', 'avatar' => $player['avatar'] ?? null],
-            'email' => $existing?->email,
+            'player' => null === $player ? null : ['id' => $playerId, 'nick' => $player['nick'] ?? '', 'avatar' => $player['avatar'] ?? null],
+            'email' => $user?->email,
         ]);
     }
 
-    #[Route('/api/auth/claim', methods: ['POST'])]
-    public function claim(Request $request): Response
+    private function signIn(mixed $user): JsonResponse
     {
-        $this->throttle($request);
-        $in = $this->body($request);
-        $token = \is_string($in['token'] ?? null) ? $in['token'] : '';
-        $password = $this->validPassword($in['password'] ?? null);
-
-        $user = $this->docs->transactional(function (DocumentStore $docs) use ($token, $in, $password) {
-            $playerId = $this->claims->peek($token);
-            $player = null === $playerId ? null : $docs->get('players', $playerId);
-            if (null === $playerId || null === $player) {
-                throw new AccessDenied('Odkaz je neplatný nebo už vypršel.');
-            }
-            $user = $this->users->findByPlayer($playerId);
-            $email = $this->validEmail($in['email'] ?? null, $user?->id);
-            if (null === $user) {
-                $user = new User(UserRepository::newId(), $email, '', [], $playerId);
-            }
-            $user->email = $email;
-            $user->setPassword($this->hasher->hashPassword($user, $password));
-            $this->users->save($user);
-            $this->claims->consume($token);
-            if (($player['uid'] ?? null) !== $user->id) {
-                $docs->put('players', $playerId, ['uid' => $user->id] + $player);
-            }
-
-            return $user;
-        });
-
-        return $this->signIn($user);
-    }
-
-    private function signIn(User $user): Response
-    {
+        \assert($user instanceof User);
         $this->security->login($user, 'json_login', 'main', [(new RememberMeBadge())->enable()]);
 
         return new JsonResponse(['ok' => true, 'id' => $user->id]);
@@ -153,36 +113,15 @@ final class AuthController
 
     private function throttle(Request $request): void
     {
-        if (!$this->accountLimiter->create($request->getClientIp() ?? 'x')->consume()->isAccepted()) {
+        if (!$this->limiter->create($request->getClientIp() ?? 'x')->consume()->isAccepted()) {
             throw new AccessDenied('Příliš mnoho pokusů, zkus to za chvíli.');
         }
     }
 
-    /** @return array<string, mixed> */
-    private function body(Request $request): array
+    private function payload(Request $request): Payload
     {
-        return DeepMerge::toArray(Json::decode($request->getContent() ?: '{}'));
-    }
+        $data = Json::decode($request->getContent() ?: '{}');
 
-    private function validEmail(mixed $email, ?string $exceptUserId): string
-    {
-        $email = trim(\is_string($email) ? $email : '');
-        if (false === filter_var($email, \FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 180) {
-            throw new AccessDenied('Zadej platný e-mail.');
-        }
-        if ($this->users->emailTaken($email, $exceptUserId)) {
-            throw new AccessDenied('Tento e-mail nejde použít. Pokud už v lize účet máš, přihlas se nebo si obnov heslo.');
-        }
-
-        return $email;
-    }
-
-    private function validPassword(mixed $pw): string
-    {
-        if (!\is_string($pw) || mb_strlen($pw) < 8 || \strlen($pw) > 4096) {
-            throw new AccessDenied('Heslo musí mít aspoň 8 znaků.');
-        }
-
-        return $pw;
+        return Payload::from(\is_array($data) || $data instanceof \stdClass ? $data : []);
     }
 }

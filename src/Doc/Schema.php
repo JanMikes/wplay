@@ -50,6 +50,8 @@ final class Schema
             'settings' => [
                 'id' => 'id', 'liveId' => 'id?', 'paySplit2' => ['list', 'num:0:100', 3],
                 'jackpotFee' => 'int:0:'.self::BIG, 'jackpotStart' => 'int:0:'.self::BIG,
+                // spec "Datový model": payouts[buyIn][players] = [1st, 2nd, per-game win]
+                'payouts' => ['map', ['map', ['list', ['nullable', 'int:0:'.self::BIG], 3], 100], 20],
             ],
             'jackpot' => [
                 'id' => 'id', 'pid' => 'id', 'tid' => 'id', 'amount' => 'int:0:'.self::BIG, 'ts' => 'int:0:'.self::TS_MAX,

@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema.json
+# Business logic = command handlers on a SYNC bus (no transport, no worker).
+messenger:
+    default_bus: command.bus
+    buses:
+        command.bus:
+            unwrap_exceptions: true          # handlers' AccessDenied/InvalidCommand reach the API as-is
+            middleware:
+                - App\Bus\TransactionMiddleware
+        event.bus:
+            unwrap_exceptions: true
+            default_middleware:
+                enabled: true
+                allow_no_handlers: true

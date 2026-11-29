@@ -19,3 +19,11 @@ services:
         arguments:
             - '%env(SESSION_DSN)%'
             - { db_table: sessions, lock_mode: 1 }   # LOCK_ADVISORY
+
+when@test:
+    services:
+        # Handlers read time from the clock; tests move it explicitly (live table, timestamps).
+        Symfony\Component\Clock\ClockInterface:
+            class: Symfony\Component\Clock\MockClock
+            arguments: ['2026-11-30 20:00:00', 'Europe/Prague']
+            public: true

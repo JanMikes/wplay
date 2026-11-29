@@ -37,6 +37,18 @@ final class DeepMerge
         return $value instanceof \stdClass || (\is_array($value) && [] !== $value && !array_is_list($value));
     }
 
+    /**
+     * The value to store for a JSON object: an empty one stays `{}` (see Json).
+     *
+     * @param array<string, mixed> $a
+     *
+     * @return array<string, mixed>|\stdClass
+     */
+    public static function obj(array $a): array|\stdClass
+    {
+        return [] === $a ? new \stdClass() : $a;
+    }
+
     /** @return array<string, mixed> */
     public static function toArray(mixed $object): array
     {

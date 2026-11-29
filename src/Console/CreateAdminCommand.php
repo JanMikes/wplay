@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Command;
+namespace App\Console;
 
 use App\Auth\User;
 use App\Auth\UserRepository;
