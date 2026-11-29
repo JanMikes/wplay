@@ -1,6 +1,6 @@
 # wplay.cz — Hrozen liga: standalone app plan
 
-Status: **approved decisions** (2026-11-29) — domain model: `docs/DOMAIN.md` · Owner: Jan Mikeš · Repo: `janmikes/wplay` · Host: `lily.srv.thedevs.cz`
+Status: **approved decisions** (2026-11-29) — requirements: `docs/SPEC.md` · domain model + commands: `docs/DOMAIN.md` · Owner: Jan Mikeš · Repo: `janmikes/wplay` · Host: `lily.srv.thedevs.cz`
 
 ## 1. What the app is
 
@@ -37,54 +37,58 @@ All statistics are computed client-side from these docs.
 
 ```
 browser (index.html + app.js + app.css, self-hosted Montserrat)
-  │  window.claude adapter (public/js/backend.js) — same API the artifact used:
-  │    claude.use('db')   → doc(path).get/set/update/delete/onSnapshot, collection(c).onSnapshot
-  │    claude.use('user') → isOwner/canEdit (= admin), can('data.write') (= signed in), id()
+  │  READ:  window.claude adapter (public/js/backend.js) — doc(path).get/onSnapshot, collection(c).onSnapshot,
+  │         user (isOwner/canEdit = admin, id); polls GET /api/state; wplay.now() = server clock
+  │  WRITE: wplay.cmd(name, payload) → POST /api/command/<Name>
   ▼
 Traefik (public-edge: crowdsec + sec-headers + rate-limit) → FrankenPHP (Symfony, worker mode)
-  ├─ GET  /api/state?since=N   → {rev, now, docs:[{c,id,data|null}], me}
-  ├─ POST /api/doc             → {path, op: set|merge|delete, data} — server-side rules (§4), deep merge
-  ├─ POST /api/auth/login | logout | register | claim ; GET /api/auth/me
-  ├─ POST /api/admin/claim-link {playerId} · POST /api/admin/approve {playerId}
+  ├─ GET  /api/state?since=N          → {rev, now, docs:[{c,id,data|null}], me}     (read model)
+  ├─ POST /api/command/<Name>         → CommandRegistry → command bus → handler     (write model)
+  ├─ POST /api/auth/login | logout | register | claim | forgot ; GET /api/auth/claim/<token>
   └─ GET  /-/health-check/liveness (no DB) · /-/health-check/readiness (DB)
+command bus (Messenger, sync): TransactionMiddleware = one Postgres transaction + the store's advisory
+write lock → handler (src/<Area>/<Command>Handler.php) → events after commit (event bus) → mail after response
 Postgres 17: document(collection,id,data jsonb,rev,deleted) · app_user · claim_token · sessions
 ```
 
-* **Deep merge semantics are reproduced server-side** exactly like the artifact's `update` (objects merge
-  recursively, arrays/scalars/`null` replace) — score writes send only `{scores:{p:{g:v}}}`.
-* Denied writes return `{"code":"invalid_argument"}` (403) — the UI toasts "Nemáš oprávnění k zápisu".
-* **Server-side game promotion**: after a vote/proposal write, the server promotes approved proposals into
-  `games` (was `promote()` in the admin's browser). The time-call auto-end stays client-side (admin device).
-* Sessions in Postgres (`PdoSessionHandler`) so both blue-green generations share them; remember-me 1 year.
-  Passwords: Symfony `auto` hasher (argon2id/bcrypt). Login throttling. JSON-only POSTs + SameSite=Lax cookie
-  + required `X-Requested-With` header = CSRF protection.
-* No user identity ever comes from the client: `players.uid`, `proposals.uid/by`, `votes` ownership are set
-  and checked by the server. Emails live only in `app_user`, never in the public state.
+* **Business logic = command handlers** (docs/DOMAIN.md has the catalogue). The client sends intents
+  (`RecordGameResult`, `LiveTableAction`, `PayOutJackpot`, …), never documents; server-owned values
+  (seq, createdAt, jackpot fee snapshot, payout amount, live clock) are computed by handlers.
+* **Read model unchanged on purpose:** JSONB documents + revision polling; statistics are computed in the
+  browser (spec "Výpočty"). Every stored document passes `Schema::validate` (last line of defence).
+* **Revisions in commit order:** writes take a transaction-scoped advisory lock before drawing the next
+  revision, so a poller that has seen rev N never misses a write < N. Deletes are tombstones.
+* **Live table on server time:** `LiveTableAction` computes with the server clock; `/api/state` returns
+  `now`, the UI keeps a smoothed offset (`wplay.now()`), so a TV and phones show the same countdown.
+* Errors: 400 malformed payload (`InvalidCommand`), 403 rule refused (`AccessDenied`), body
+  `{"code":"invalid_argument","message":…}`; the UI toasts the message.
+* Sessions in Postgres (`PdoSessionHandler`, shared by both blue-green generations); remember-me 1 year;
+  passwords via Symfony `auto` hasher; login throttled per resolved account + per IP; CSRF = required
+  `X-Requested-With: wplay` header on every non-GET + SameSite=Lax; body cap 384 KiB; links built from
+  `DEFAULT_URI`, never the Host header.
 
-## 4. Authorization rules (server-enforced)
+## 4. Authorization (enforced in handlers via `App\Auth\Actor`)
 
-| Collection | Read | Write |
-|---|---|---|
-| `tournaments`, `games`, `settings`, `jackpot` | public | admin |
-| `players` | public (pending players only to admins and themselves) | admin: any · user: **own** player, only `nick`/`avatar` (nick unique) · create only via register/admin |
-| `votes/<playerId>` | public | the signed-in, approved owner of that player; body `{pid, v:{gameId:0|1}}` |
-| `proposals/<id>` | public | approved user: create (server stamps `by`, `uid`, `ts`), edit/delete own · admin: any |
-| `emails` | — (dropped; emails live in `app_user`) | — |
+| Actor | May |
+|---|---|
+| anyone | read the state (pending players only to admins and themselves), register, claim with a link, request a reset |
+| approved player | edit own nick/avatar, vote for self, create/edit/delete own proposals (max 5 open) |
+| pending player | sign in and see the own pending profile |
+| admin | everything else: tournaments, live table, results, games, jackpot, players, approvals, claim links |
 
-## 5. UI changes vs. the artifact (minimal, deliberate)
-1. Offline shim → `backend.js` adapter; Google Fonts → self-hosted Montserrat (no third-party requests).
-2. Auth modal rewritten against the server: **login** (nickname or e-mail + password), **registration**
-   (nick, avatar, e-mail, password → pending), **claim** route `#claim-<token>` (set e-mail + password).
-   Removed: client-side password hashing, "first login creates a password" open-claim flow, Claude user ids.
-3. Profile: logout; "waiting for approval" state. Admin: "Odkaz pro přihlášení" (copy claim link) on a
-   player, list of pending registrations with Approve. Admin "new player" form no longer asks for an e-mail.
-4. Dropped dev-only bits: mobile prototype simulator, offline banner. Kept: live-table preview/demo.
-5. Data/UI text stays Czech; `<html lang="cs">`.
+## 5. UI changes vs. the artifact (minimal, deliberate — see SPEC.md "Deliberate deviations")
+1. Offline shim → `backend.js` (read adapter + `wplay.cmd`); every `save()` became a command call.
+2. Self-hosted Montserrat; strict CSP (`'self'` only); no third-party requests (checked by the E2E).
+3. Auth: login = pick your nickname (or "Přihlásit se e-mailem") + password; 2-step registration →
+   pending; `#claim-<token>` for claim/reset links; "Zapomenuté heslo"; logout; own e-mail on the profile.
+4. Admin: claim link (copy or e-mail), pending registrations (approve/reject), "delete" hides a player.
+5. Live-table clock uses `wplay.now()`; the preview/demo stays purely local.
+6. Removed: mobile prototype (`openProto`, `.mobsim` rules), offline banner. UI text stays Czech.
 
 ## 6. Repository layout (`janmikes/wplay`)
 ```
 Dockerfile · compose.yaml (local dev) · .docker/on-startup.sh
-config/ (PHP config only) · migrations/ · src/{Controller,Doc,Auth,Command,Entity}
+config/ (PHP config only) · migrations/ · src/{Bus,Tournament,Jackpot,Game,Player,Account,Auth,Doc,Controller,Console,Mail}
 public/{index.html via Twig, js/app.js, js/backend.js, css/app.css, fonts/, av/, img/}
 tests/ (PHPUnit: merge, rules, auth/claim/approve, sync, promotion)
 .github/workflows/{ci.yml, release.yml}
