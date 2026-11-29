@@ -63,4 +63,21 @@ final class LoginTest extends ApiTestCase
         self::assertLessThan(400, $this->client->getResponse()->getStatusCode());
         self::assertNull($this->state()['me']);
     }
+
+    public function testChangePasswordKeepsTheSessionAndRetiresTheOldPassword(): void
+    {
+        $this->createPlayer('ali', 'Ali', email: 'ali@example.com');
+        $this->api('POST', '/api/auth/login', ['login' => 'Ali', 'password' => self::PASSWORD]);
+        self::assertResponseIsSuccessful();
+
+        $this->api('POST', '/api/auth/password', ['currentPassword' => self::PASSWORD, 'newPassword' => 'changed-pass-1']);
+        $this->assertOk();
+        self::assertNotNull($this->state()['me'], 'still signed in after the change');
+
+        $this->client->getCookieJar()->clear();
+        $this->api('POST', '/api/auth/login', ['login' => 'Ali', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(401);
+        $this->api('POST', '/api/auth/login', ['login' => 'ali@example.com', 'password' => 'changed-pass-1']);
+        self::assertResponseIsSuccessful();
+    }
 }

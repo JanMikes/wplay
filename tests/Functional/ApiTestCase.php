@@ -103,15 +103,15 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * POST /api/doc. $data is raw JSON (keeps `{}` exact) or a PHP value.
+     * POST /api/command/{name} with a JSON payload.
+     *
+     * @param array<string, mixed> $payload
      *
      * @return array<string, mixed>
      */
-    protected function write(string $op, string $path, mixed $data = null): array
+    protected function command(string $name, array $payload = []): array
     {
-        $dataJson = null === $data ? '{}' : (\is_string($data) ? $data : Json::encode($data));
-
-        return $this->api('POST', '/api/doc', \sprintf('{"op":%s,"path":%s,"data":%s}', Json::encode($op), Json::encode($path), $dataJson));
+        return $this->api('POST', '/api/command/'.$name, $payload);
     }
 
     /** @return array<string, mixed> */

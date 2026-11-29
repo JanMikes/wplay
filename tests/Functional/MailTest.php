@@ -55,12 +55,12 @@ final class MailTest extends ApiTestCase
         $this->createPlayer('kub', 'Kubis', email: 'kub@example.com');
         $this->actAs($this->createAdmin());
 
-        $res = $this->api('POST', '/api/admin/claim-link', ['playerId' => 'kub']);
+        $res = $this->command('IssueClaimLink', ['playerId' => 'kub'])['data'];
         self::assertSame('kub@example.com', $res['email']);
         self::assertFalse($res['sent']);
         self::assertEmailCount(0);
 
-        $res = $this->api('POST', '/api/admin/claim-link', ['playerId' => 'kub', 'send' => true]);
+        $res = $this->command('IssueClaimLink', ['playerId' => 'kub', 'send' => true])['data'];
         self::assertTrue($res['sent']);
         self::assertEmailCount(1);
         $mail = self::getMailerMessage();

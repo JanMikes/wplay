@@ -11,7 +11,7 @@ final class PromotionAndSyncTest extends ApiTestCase
     private function vote(User $user, string $playerId, string $proposalId): void
     {
         $this->actAs($user);
-        $this->write('merge', 'votes/'.$playerId, ['v' => [$proposalId => 1]]);
+        $this->command('CastVote', ['gameId' => $proposalId, 'value' => 1]);
         $this->assertOk();
     }
 
@@ -27,9 +27,7 @@ final class PromotionAndSyncTest extends ApiTestCase
         self::assertNotNull($u1);
         self::assertNotNull($u2);
 
-        $this->actAs($u1);
-        $this->write('set', 'proposals/x1', ['name' => 'Nová hra', 'bonus' => 'AA', 'rules' => 'R']);
-        $this->assertOk();
+        $this->putDoc('proposals', 'x1', ['id' => 'x1', 'name' => 'Nová hra', 'bonus' => 'AA', 'rules' => 'R', 'by' => 'p1', 'uid' => $u1->id, 'ts' => 1]);
 
         $this->vote($u1, 'p1', 'x1');
         self::assertNull($this->docs()->get('games', 'x1'), '1 of 3 is not a majority');

@@ -82,7 +82,8 @@ await step('wrong password is refused', async () => {
   await adm.goto(BASE + '/#profil');
   await adm.click('#logMe');
   await modal(adm, '#af');
-  await adm.fill('#af [name=login]', ADMIN);
+  await adm.click('#lgMode');                                 // the admin has no player: sign in by e-mail
+  await adm.fill('#af [name=loginEmail]', ADMIN);
   await adm.fill('#af [name=pw]', 'definitely-wrong');
   await adm.click('#lgBtn');
   await adm.waitForFunction(() => /Špatná/.test(document.querySelector('#toast')?.textContent || ''));
@@ -206,10 +207,20 @@ await step('player cannot open admin-only actions', async () => {
   await phone.waitForTimeout(300);
   assert(await phone.locator('#newT').count() === 0, 'player sees new tournament button');
   const r = await phone.evaluate(async () => {
-    try { await claude.use('db').then(db => db.doc('settings/main').update({ jackpotStart: 999999 })); return 'written'; }
+    try { await wplay.cmd('UpdateJackpotSettings', { fee: 1, start: 999999 }); return 'written'; }
     catch (e) { return e.code; }
   });
-  assert(r === 'invalid_argument', 'player write to settings: ' + r);
+  assert(r === 'invalid_argument', 'player command UpdateJackpotSettings: ' + r);
+});
+await step('player changes the own password', async () => {
+  await phone.goto(BASE + '/#profil');
+  await phone.click('#pwChange');
+  await modal(phone, '#cpf');
+  await phone.fill('#cpf [name=cur]', 'kubpass1234');
+  await phone.fill('#cpf [name=pw]', 'kubpass-changed');
+  await phone.fill('#cpf [name=pw2]', 'kubpass-changed');
+  await phone.click('#cpf button.btn:not(.ghost)');
+  await phone.waitForFunction(() => /Heslo změněno/.test(document.querySelector('#toast')?.textContent || ''));
 });
 await step('forgotten password: e-mail link resets the password', async () => {
   const mailpit = process.env.MAILPIT_URL || 'http://mailpit:8025';

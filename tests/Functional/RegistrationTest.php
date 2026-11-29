@@ -57,7 +57,7 @@ final class RegistrationTest extends ApiTestCase
         $this->api('POST', '/api/auth/register', ['email' => 'a@example.com', 'password' => 'short', 'nick' => 'Jiny', 'avatar' => 1]);
         $this->assertDenied();
         $this->api('POST', '/api/auth/register', ['email' => 'a@example.com', 'password' => self::PASSWORD, 'nick' => 'Jiny', 'avatar' => 99]);
-        $this->assertDenied();
+        self::assertResponseStatusCodeSame(400, 'an out-of-range avatar is a malformed payload');
         $this->api('POST', '/api/auth/register', ['email' => 'a@example.com', 'password' => self::PASSWORD, 'nick' => 'a@b', 'avatar' => 1]);
         $this->assertDenied();
 
@@ -72,17 +72,17 @@ final class RegistrationTest extends ApiTestCase
         self::assertNotNull($user);
         $pid = (string) $user->playerId;
 
-        $this->write('set', 'votes/'.$pid, ['pid' => $pid, 'v' => ['x1' => 1]]);
+        $this->command('CastVote', ['gameId' => 'x1', 'value' => 1]);
         $this->assertDenied();
-        $this->write('set', 'proposals/x2', ['name' => 'Moje hra']);
+        $this->command('SaveProposal', ['name' => 'Moje hra']);
         $this->assertDenied();
 
         // Approval needs an admin.
-        $this->api('POST', '/api/admin/approve', ['playerId' => $pid]);
+        $this->command('ApprovePlayer', ['playerId' => $pid]);
         $this->assertDenied();
 
         $this->actAs($this->createAdmin());
-        $this->api('POST', '/api/admin/approve', ['playerId' => $pid]);
+        $this->command('ApprovePlayer', ['playerId' => $pid]);
         $this->assertOk();
 
         $player = $this->docs()->get('players', $pid);
@@ -94,16 +94,16 @@ final class RegistrationTest extends ApiTestCase
         self::assertSame('Nováček', self::docIn($this->state(), 'players', $pid)['nick'] ?? null);
 
         $this->actAs($user);
-        $this->write('set', 'votes/'.$pid, ['pid' => $pid, 'v' => ['x1' => 1]]);
+        $this->command('CastVote', ['gameId' => 'x1', 'value' => 1]);
         $this->assertOk();
-        $this->write('set', 'proposals/x2', ['name' => 'Moje hra']);
+        $this->command('SaveProposal', ['name' => 'Moje hra']);
         $this->assertOk();
     }
 
     public function testApproveUnknownPlayerIsDenied(): void
     {
         $this->actAs($this->createAdmin());
-        $this->api('POST', '/api/admin/approve', ['playerId' => 'nobody']);
+        $this->command('ApprovePlayer', ['playerId' => 'nobody']);
         $this->assertDenied();
     }
 }

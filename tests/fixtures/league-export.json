@@ -1,0 +1,28 @@
+{
+  "players": {
+    "p_a": {"id": "p_a", "nick": "Alfa", "avatar": 11, "color": 1, "glyph": 11},
+    "p_b": {"id": "p_b", "nick": "Beta", "color": 7, "glyph": 9, "hidden": true}
+  },
+  "tournaments": {
+    "t01": {
+      "id": "t01", "name": "Večer", "place": "Hospoda", "date": "2026-01-03", "seq": 1, "status": "done", "league": true,
+      "tiebreakBonus": true, "levelMin": 15, "blinds": "10/20, 20/40, 30/60",
+      "gameIds": ["g1", "g2"], "playerIds": ["p_a", "p_b"],
+      "scores": {"p_a": {"g1": null, "g2": 1}, "p_b": {"g1": null, "g2": 0}},
+      "bonus": {"p_a": {}, "p_b": {"g2": 2}},
+      "live": {"gameIndex": 0, "level": 0, "running": false}
+    },
+    "t11": {
+      "id": "t11", "name": "Finále", "place": "Doma", "date": "", "season": "2026", "seq": 11, "status": "done", "league": true,
+      "tiebreakBonus": true, "levelMin": 15, "blinds": "10/20",
+      "gameIds": ["g1"], "playerIds": ["p_a"], "scores": {"p_a": {"g1": 0}}, "bonus": {},
+      "live": {"gameIndex": 0, "level": 0, "running": false}
+    }
+  },
+  "games": {
+    "g1": {"id": "g1", "name": "Hra", "bonus": "2:0", "order": 2, "novinka": true, "rules": "Hra = test.\n\n1. Krok."}
+  },
+  "settings": {
+    "main": {"id": "main", "liveId": "", "paySplit2": [43.3, 21.7, 35], "payouts": {"1000": {"6": [2600, 1300, 420]}}}
+  }
+}

@@ -8,11 +8,11 @@ final class ClaimTest extends ApiTestCase
 {
     private function issueLink(string $playerId): string
     {
-        $res = $this->api('POST', '/api/admin/claim-link', ['playerId' => $playerId]);
+        $res = $this->command('IssueClaimLink', ['playerId' => $playerId]);
         $this->assertOk();
-        self::assertMatchesRegularExpression('~^https://wplay\.test/#claim-[A-Za-z0-9_-]{32}$~', (string) $res['url']);
+        self::assertMatchesRegularExpression('~^https://wplay\.test/#claim-[A-Za-z0-9_-]{32}$~', (string) $res['data']['url']);
 
-        return substr((string) $res['url'], \strlen('https://wplay.test/#claim-'));
+        return substr((string) $res['data']['url'], \strlen('https://wplay.test/#claim-'));
     }
 
     /** @return array<string, mixed> */
@@ -34,15 +34,15 @@ final class ClaimTest extends ApiTestCase
     public function testOnlyAdminIssuesLinks(): void
     {
         $this->createPlayer('p1', 'Honza', withAccount: false);
-        $this->api('POST', '/api/admin/claim-link', ['playerId' => 'p1']);
+        $this->command('IssueClaimLink', ['playerId' => 'p1']);
         $this->assertDenied();
 
         $this->actAs($this->createPlayer('p2', 'Pepa'));
-        $this->api('POST', '/api/admin/claim-link', ['playerId' => 'p1']);
+        $this->command('IssueClaimLink', ['playerId' => 'p1']);
         $this->assertDenied();
 
         $this->actAs($this->createAdmin());
-        $this->api('POST', '/api/admin/claim-link', ['playerId' => 'nobody']);
+        $this->command('IssueClaimLink', ['playerId' => 'nobody']);
         $this->assertDenied();
     }
 

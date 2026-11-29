@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Auth\LoginRateLimiter;
-use App\Doc\AccessPolicy;
+use App\Game\SaveProposalHandler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
@@ -31,7 +31,7 @@ final class SecurityRegressionTest extends ApiTestCase
     public function testOversizedBodyIsRefusedBeforeDecoding(): void
     {
         $this->actAs(null);
-        $this->client->request('POST', '/api/doc', server: [
+        $this->client->request('POST', '/api/command/SaveGame', server: [
             'CONTENT_TYPE' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'wplay', 'CONTENT_LENGTH' => '50000000',
         ], content: '{}');
         self::assertResponseStatusCodeSame(413);
@@ -39,7 +39,7 @@ final class SecurityRegressionTest extends ApiTestCase
 
     public function testChunkedBodyWithoutLengthIsRefused(): void
     {
-        $this->client->request('POST', '/api/doc', server: [
+        $this->client->request('POST', '/api/command/SaveGame', server: [
             'CONTENT_TYPE' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'wplay', 'HTTP_TRANSFER_ENCODING' => 'chunked',
         ], content: '{}');
         self::assertResponseStatusCodeSame(413);
@@ -70,7 +70,7 @@ final class SecurityRegressionTest extends ApiTestCase
     {
         $this->createPlayer('ali', 'Ali', email: 'ali@example.com');
         $this->actAs($this->createAdmin());
-        $link = $this->api('POST', '/api/admin/claim-link', ['playerId' => 'ali']);
+        $link = $this->command('IssueClaimLink', ['playerId' => 'ali'])['data'];
         $token = substr((string) $link['url'], strpos((string) $link['url'], '#claim-') + 7);
 
         $this->actAs(null);
@@ -83,20 +83,21 @@ final class SecurityRegressionTest extends ApiTestCase
     {
         $user = $this->createPlayer('pen', 'Pending', pending: true);
         $this->actAs($user);
-        $this->write('merge', 'players/pen', ['nick' => 'Renamed']);
+        $this->command('UpdatePlayerProfile', ['playerId' => 'pen', 'nick' => 'Renamed', 'avatar' => 1]);
         $this->assertDenied();
     }
 
     public function testOpenProposalsArePerPlayerCapped(): void
     {
         $this->actAs($this->createPlayer('ali', 'Ali'));
-        for ($i = 0; $i < AccessPolicy::MAX_OPEN_PROPOSALS; ++$i) {
-            $this->write('set', 'proposals/n'.$i, ['name' => 'Hra '.$i]);
+        $ids = [];
+        for ($i = 0; $i < SaveProposalHandler::MAX_OPEN; ++$i) {
+            $ids[] = $this->command('SaveProposal', ['name' => 'Hra '.$i])['data']['id'] ?? null;
             $this->assertOk();
         }
-        $this->write('set', 'proposals/nx', ['name' => 'One too many']);
+        $this->command('SaveProposal', ['name' => 'One too many']);
         $this->assertDenied();
-        $this->write('merge', 'proposals/n0', ['name' => 'Editing an existing one is fine']);
+        $this->command('SaveProposal', ['proposalId' => $ids[0], 'name' => 'Editing an existing one is fine']);
         $this->assertOk();
     }
 
@@ -131,5 +132,27 @@ final class SecurityRegressionTest extends ApiTestCase
     {
         $this->client->request('POST', '/api/auth/login', server: ['CONTENT_TYPE' => 'text/plain', 'HTTP_X_REQUESTED_WITH' => 'wplay'], content: 'login=a&password=b');
         self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testAPasswordResetEndsSessionsOnOtherDevices(): void
+    {
+        $this->createPlayer('ali', 'Ali', email: 'ali@example.com');
+        $this->api('POST', '/api/auth/login', ['login' => 'Ali', 'password' => self::PASSWORD]);
+        self::assertResponseIsSuccessful();
+        $phone = $this->client->getCookieJar()->all();
+
+        $this->client->getCookieJar()->clear();
+        $this->api('POST', '/api/auth/forgot', ['email' => 'ali@example.com']);
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $mail);
+        preg_match('~#claim-([A-Za-z0-9_-]+)~', (string) $mail->getTextBody(), $m);
+        $this->api('POST', '/api/auth/claim', ['token' => $m[1], 'email' => 'ali@example.com', 'password' => 'reset-pass-123']);
+        $this->assertOk();
+
+        $this->client->getCookieJar()->clear();
+        foreach ($phone as $cookie) {
+            $this->client->getCookieJar()->set($cookie);
+        }
+        self::assertNull($this->state()['me'], 'the old session (and its remember-me cookie) no longer signs in');
     }
 }
