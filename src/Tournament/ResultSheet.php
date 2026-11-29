@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tournament;
 
 use App\Doc\AccessDenied;
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 
 /** The scores/bonus grid of a tournament: player × game. */
 final readonly class ResultSheet
@@ -40,8 +40,8 @@ final readonly class ResultSheet
      */
     public static function set(array $t, string $grid, string $playerId, string $gameId, ?int $value): array
     {
-        $rows = DeepMerge::toArray($t[$grid] ?? []);
-        $row = DeepMerge::toArray($rows[$playerId] ?? []);
+        $rows = JsonObject::toArray($t[$grid] ?? []);
+        $row = JsonObject::toArray($rows[$playerId] ?? []);
         $row[$gameId] = $value;
         $rows[$playerId] = $row;
         $t[$grid] = $rows;

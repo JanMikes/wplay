@@ -18,6 +18,7 @@ final readonly class ChangePasswordHandler
         private Actor $actor,
         private UserRepository $users,
         private UserPasswordHasherInterface $hasher,
+        private Accounts $accounts,
     ) {
     }
 
@@ -33,6 +34,7 @@ final readonly class ChangePasswordHandler
         // a new hash also invalidates remember-me cookies of other devices (signed with the password)
         $user->setPassword($this->hasher->hashPassword($user, $c->newPassword));
         $this->users->save($user);
+        $this->accounts->revokeLinks($user);
 
         return $user;
     }

@@ -124,8 +124,12 @@ function leaderTable(st,lim=99){
 
 /* ---------- živý stůl ---------- */
 const liveT=()=>S.tours[S.settings.liveId]||(S.demo?S.demoT:null);
+/* A time call ends by itself at `until` (same rule as the server's LiveClock::effective), so every screen
+   shows the right state even when nobody presses "Rozhodnuto". */
+function liveOf(t){const L=t.live||{};const to=L.timeout;if(!to||num(to.until)>wplay.now())return L;
+  const dur=Math.max(1,num(t.levelMin,15))*60000;const M={...L,timeout:null};if(to.resume){M.running=true;M.startedAt=num(to.until)-(dur-num(L.remaining,dur))}return M}
 function liveCalc(t){
-  const L=t.live||{};const bl=blindsOf(t);const dur=Math.max(1,num(t.levelMin,15))*60000;
+  const L=liveOf(t);const bl=blindsOf(t);const dur=Math.max(1,num(t.levelMin,15))*60000;
   let lv=num(L.level),rem=num(L.remaining,dur);
   if(L.running){const el=wplay.now()-num(L.startedAt);lv+=Math.floor(el/dur);rem=dur-(el%dur)}
   if(lv>=bl.length){lv=bl.length-1;if(L.running)rem=0}
@@ -141,7 +145,7 @@ function vLive(ph){
   const LS=liveState(t);const c=LS.c;const g=LS.g;const gl=(t.gameIds||[]).length;
   const cards=ps.map(p=>{const r=e.rows.find(r=>r.p===p);const out=LS.out.includes(p);const v=t.scores?.[p]?.[g];const win=out&&num(v)===n-1;const last=LS.inn.length===1&&!out;
     const btn=S.admin?`<button type="button" class="xbtn${out?' undo':last?' ok':''}" data-elim="${esc(p)}" aria-label="${esc(pname(p))} – ${out?'vrátit do hry':last?'potvrdit vítěze':'vyřadit'}" title="${out?'Vrátit do hry':last?'Potvrdit vítěze':'Vyřadit'}">${out?'↺':last?'✓':'✕'}</button>`:'';
-    const used=num(t.live?.times?.[p]);const left=Math.max(0,2-used);const tb=S.admin?`<button type="button" class="tbtn" data-time="${esc(p)}" ${left<=0||out||t.live?.timeout?'disabled':''} aria-label="Time pro ${esc(pname(p))}, zbývá ${left}×" title="Time – zbývá ${left}×"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>${left}</span></button>`:`<span class="tbtn ro" role="img" aria-label="Zbývá ${left}× time" title="Time – zbývá ${left}×"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>${left}</span></span>`;
+    const used=num(t.live?.times?.[p]);const left=Math.max(0,2-used);const tb=S.admin?`<button type="button" class="tbtn" data-time="${esc(p)}" ${left<=0||out||liveOf(t).timeout?'disabled':''} aria-label="Time pro ${esc(pname(p))}, zbývá ${left}×" title="Time – zbývá ${left}×"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>${left}</span></button>`:`<span class="tbtn ro" role="img" aria-label="Zbývá ${left}× time" title="Time – zbývá ${left}×"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>${left}</span></span>`;
     return `<div class="pc${out&&!win?' out':''}${win?' win':''}">${tb}${btn}<span class="avw">${av(S.players[p],72)}</span><b>${esc(pname(p))}</b><span class="pst">${win?'vítěz hry':out?`vyřazen · ${num(v)} b.`:'ve hře'}</span></div>`}).join('');
   const rc=['m1','m2','m3'];
   return `${t._demo?'<div class="note row" style="justify-content:space-between"><span>Náhled – turnaj ve skutečnosti neběží. Hráči a body jsou z posledního turnaje, časovač běží jen u tebe.</span><button class="btn ghost" id="demoOff">Ukončit náhled</button></div>':''}
@@ -155,7 +159,7 @@ function vLive(ph){
    </div>
    ${S.admin&&!LS.inn.length&&c.gi<gl-1&&t.id!=='_ph'?`<button class="btn" data-l="game:${c.gi+1}">Hra dohraná · Další: ${esc(gname(t.gameIds[c.gi+1]))}</button>`:''}
    <div class="pcs" style="--n:${Math.max(n,4)}">${cards}</div>
-   ${t.live?.timeout?`<div class="tov" role="alertdialog" aria-label="Time"><div class="tovb">${av(S.players[t.live.timeout.p],120)}<div class="lab" style="color:#E6C27A">Time</div><div style="font-size:clamp(22px,2.4cqw,34px);font-weight:600">${esc(pname(t.live.timeout.p))}</div><div class="tocnt" id="tocnt">30</div><div class="prog" style="width:min(420px,60cqw)"><i id="toprog" style="width:100%"></i></div><p class="mut small" style="margin:0">Hra stojí · ${Math.max(0,2-num(t.live?.times?.[t.live.timeout.p]))}× time zbývá</p>${S.admin?'<button class="btn" data-l="timeend">Rozhodnuto – pokračovat</button>':''}</div></div>`:''}
+   ${liveOf(t).timeout?`<div class="tov" role="alertdialog" aria-label="Time"><div class="tovb">${av(S.players[t.live.timeout.p],120)}<div class="lab" style="color:#E6C27A">Time</div><div style="font-size:clamp(22px,2.4cqw,34px);font-weight:600">${esc(pname(t.live.timeout.p))}</div><div class="tocnt" id="tocnt">30</div><div class="prog" style="width:min(420px,60cqw)"><i id="toprog" style="width:100%"></i></div><p class="mut small" style="margin:0">Hra stojí · ${Math.max(0,2-num(t.live?.times?.[t.live.timeout.p]))}× time zbývá</p>${S.admin?'<button class="btn" data-l="timeend">Rozhodnuto – pokračovat</button>':''}</div></div>`:''}
   </div>
   <aside class="sbs"><div class="lab">Pořadí</div>${e.rows.map(r=>`<div class="sr"><span class="medal ${r.rank<=3?rc[r.rank-1]:''}">${r.rank}</span>${av(S.players[r.p],40)}<span class="nm">${esc(pname(r.p))}</span><b>${r.pts}</b></div>`).join('')}
    <div class="bank" style="margin-top:auto"><div class="row" style="justify-content:space-between"><span class="mut">Jackpot · čistá postupka</span><b style="font-size:20px;color:#F3EBD8">${kc(jackpot().bal)}</b></div></div>
@@ -183,19 +187,21 @@ function tick(){
   if($('lnext').innerHTML!==h2)$('lnext').innerHTML=h2;
   $('lprog').style.width=Math.min(100,Math.max(0,100*(1-c.rem/c.dur)))+'%';
   const to=t.live?.timeout;if(to&&$('tocnt')){const r=Math.max(0,num(to.until)-wplay.now());$('tocnt').textContent=Math.ceil(r/1000);$('tocnt').classList.toggle('warn',r<=10000);$('toprog').style.width=(r/300)+'%';
-    if(r<=0&&S.admin&&tick.ended!==to.until){tick.ended=to.until;liveAct('timeend')}}
+    if(r<=0){route.keep=null;rerender()}}  // expired: liveOf() hides the overlay and the clock runs again
 }
 setInterval(tick,250);
 async function liveAct(a){
-  const t=liveT();if(!t)return;const c=liveCalc(t);let L={...t.live};
+  const t=liveT();if(!t)return;
+  if(!t._demo){await cmd('LiveTableAction',{tournamentId:t.id,action:a});return}  // the server's LiveClock owns the real table
+  // Náhled (demo) only: the same rules as LiveClock, computed locally and never saved.
+  const c=liveCalc(t);let L={...liveOf(t)};if(L.timeout&&['toggle','next','prev','reset'].includes(a))return;
   if(a==='toggle')L=c.running?{...L,running:false,level:c.lv,remaining:c.rem}:{...L,running:true,level:c.lv,startedAt:wplay.now()-(c.dur-c.rem)};
   if(a==='next'||a==='prev'){const lv=Math.max(0,Math.min(c.bl.length-1,c.lv+(a==='next'?1:-1)));L={...L,level:lv,remaining:c.dur,startedAt:wplay.now()}}
   if(a==='reset')L={...L,level:c.lv,remaining:c.dur,startedAt:wplay.now()};
-  if(a.startsWith('game:'))L={gameIndex:+a.slice(5),level:0,remaining:c.dur,running:false};
+  if(a.startsWith('game:'))L={gameIndex:+a.slice(5),level:0,remaining:c.dur,running:false,times:{},timeout:null};
   if(a.startsWith('time:')){const p=a.slice(5);if(L.timeout||num(L.times?.[p])>=2)return;L={...L,running:false,level:c.lv,remaining:c.rem,times:{...(L.times||{}),[p]:num(L.times?.[p])+1},timeout:{p,until:wplay.now()+30000,resume:c.running}}}
   if(a==='timeend'){const to=L.timeout;if(!to)return;L={...L,timeout:null};if(to.resume){L.running=true;L.startedAt=wplay.now()-(c.dur-num(L.remaining,c.dur))}}
-  if(t._demo){t.live=L;route.keep=null;rerender();return}
-  await cmd('LiveTableAction',{tournamentId:t.id,action:a});
+  t.live=L;route.keep=null;rerender();
 }
 function liveState(t){const c=liveCalc(t);const g=t.gameIds?.[c.gi];const ps=(t.playerIds||[]).filter(p=>S.players[p]);const out=ps.filter(p=>{const v=t.scores?.[p]?.[g];return v!==null&&v!==undefined&&v!==''});return{c,g,ps,out,inn:ps.filter(p=>!out.includes(p))}}
 async function setRes(t,p,g,pts,bon){if(t._demo){t.scores={...t.scores,[p]:{...(t.scores?.[p]||{}),[g]:pts}};t.bonus={...t.bonus,[p]:{...(t.bonus?.[p]||{}),[g]:bon}};route.keep=null;rerender();return}
@@ -435,7 +441,7 @@ async function openClaim(token){let info;try{info=await wplay.peekClaim(token)}c
 async function claimLinkModal(pid){const p=S.players[pid];if(!p)return;let r;try{r=(await wplay.cmd('IssueClaimLink',{playerId:pid})).data}catch(e){toast(e.message);return}
   openModal('Odkaz pro přihlášení',`<p style="margin-top:0">Pošli tento odkaz hráči <b>${esc(p.nick)}</b>. Nastaví si přes něj e-mail a heslo (funguje jednou, platí do ${esc(fdate(r.expires))}). Starší odkazy pro tohoto hráče přestanou platit.</p><input id="clurl" readonly value="${esc(r.url)}"><div class="row" style="margin-top:14px"><button class="btn" id="clcopy">Zkopírovat</button>${r.email?`<button class="btn ghost" id="clmail">Poslat na ${esc(r.email)}</button>`:''}<button class="btn ghost" id="clx">Zavřít</button></div>`);
   $('clurl').onfocus=e=>e.target.select();$('clx').onclick=closeModal;
-  $('clmail')&&($('clmail').onclick=async()=>{try{const s=(await wplay.cmd('IssueClaimLink',{playerId:pid,send:true})).data;r.url=s.url;$('clurl').value=s.url;toast(s.sent?'Odkaz se posílá e-mailem':'E-mail hráče neznáme – pošli odkaz ručně')}catch(e){toast(e.message)}});
+  $('clmail')&&($('clmail').onclick=async()=>{try{const s=(await wplay.cmd('IssueClaimLink',{playerId:pid,send:true})).data;r.url=s.url;$('clurl').value=s.url;toast(s.queued?`Odkaz se odesílá na ${s.email} – kdyby nedorazil, zkopíruj ho a pošli ručně`:'E-mail hráče neznáme – pošli odkaz ručně')}catch(e){toast(e.message)}});
   $('clcopy').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);toast('Odkaz zkopírován')}catch(e){$('clurl').select();toast('Zkopíruj odkaz ručně')}}}
 async function approvePlayer(pid){try{await wplay.cmd('ApprovePlayer',{playerId:pid});toast(`${pname(pid)} schválen – vítej v lize!`)}catch(e){toast(e.message)}}
 function vProfile(){const me=myPlayer();const pend=Object.values(S.players).find(p=>S.uid&&p.uid===S.uid&&p.pending);const mine=Object.values(S.props).filter(p=>S.uid&&p.uid===S.uid);

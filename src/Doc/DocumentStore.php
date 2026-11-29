@@ -130,6 +130,6 @@ final readonly class DocumentStore
     /** @return array<string, mixed> */
     private static function decode(string $json): array
     {
-        return DeepMerge::toArray(Json::decode($json));
+        return JsonObject::toArray(Json::decode($json));
     }
 }

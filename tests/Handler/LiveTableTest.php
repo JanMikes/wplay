@@ -102,6 +102,66 @@ final class LiveTableTest extends HandlerTestCase
         self::assertSame(['ali' => 1], (array) $this->live()['times']);
     }
 
+    public function testAnExpiredTimeCallEndsByItselfAndTheClockResumesFromItsEnd(): void
+    {
+        $this->act('toggle');
+        $this->clock()->sleep(60);              // 1 min into level 1 -> 14 min left
+        $this->act('time:ali');
+        $until = $this->nowMs() + 30_000;
+
+        $this->clock()->sleep(90);              // nobody pressed "Rozhodnuto"; 60 s past the time call
+        $state = LiveClock::state($this->doc('tournaments', $this->t), $this->nowMs());
+        self::assertTrue($state['running'], 'readers see the clock running again after expiry');
+        self::assertSame(14 * 60_000 - 60_000, $state['remaining'], 'resumed at `until`, not when someone noticed');
+
+        $this->act('time:bob');                 // a new time call is allowed after expiry
+        self::assertSame('bob', $this->live()['timeout']['p']);
+        self::assertSame(14 * 60_000 - 60_000, $this->live()['remaining']);
+        self::assertGreaterThan($until, $this->live()['timeout']['until']);
+    }
+
+    public function testLateTimeEndResumesFromTheEndOfTheTimeCall(): void
+    {
+        $this->act('toggle');
+        $this->act('time:ali');
+        $this->clock()->sleep(90);              // decided 60 s too late
+        $this->act('timeend');
+        self::assertNull($this->live()['timeout']);
+        self::assertTrue($this->live()['running']);
+        $state = LiveClock::state($this->doc('tournaments', $this->t), $this->nowMs());
+        self::assertSame(15 * 60_000 - 60_000, $state['remaining'], 'the clock ran from `until`, not from the late decision');
+    }
+
+    public function testEarlyTimeEndResumesNow(): void
+    {
+        $this->act('toggle');
+        $this->act('time:ali');
+        $this->clock()->sleep(10);
+        $this->act('timeend');
+        $state = LiveClock::state($this->doc('tournaments', $this->t), $this->nowMs());
+        self::assertSame(15 * 60_000, $state['remaining'], 'a decision before 30 s loses no level time');
+    }
+
+    public function testClockControlsAreRefusedWhileATimeCallRuns(): void
+    {
+        $this->act('toggle');
+        $this->act('time:ali');
+        foreach (['toggle', 'next', 'prev', 'reset'] as $action) {
+            $this->denied(LiveTableAction::class, ['tournamentId' => $this->t, 'action' => $action], 'Běží time');
+        }
+        $this->clock()->sleep(31);              // expired -> controls work again
+        $this->act('next');
+        self::assertNull($this->live()['timeout']);
+        self::assertSame(1, $this->live()['level']);
+    }
+
+    public function testTheSyncPayloadPublishesTheSameClockTheHandlersUse(): void
+    {
+        $this->clock()->sleep(3600);
+        $state = self::getContainer()->get(\App\Doc\StateBuilder::class)->build(0, null);
+        self::assertSame($this->nowMs(), $state['now'], 'the UI offset is computed against the handlers\' clock');
+    }
+
     public function testInvalidActionsAreRefused(): void
     {
         $this->denied(LiveTableAction::class, ['tournamentId' => $this->t, 'action' => 'game:2'], 'hra');

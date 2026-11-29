@@ -127,7 +127,7 @@ final class PlayerAndAccountHandlersTest extends HandlerTestCase
         $this->as($this->admin());
         $res = $this->exec(IssueClaimLink::class, ['playerId' => 'kub', 'send' => true]);
         self::assertNull($res['email']);
-        self::assertFalse($res['sent'], 'no e-mail known yet');
+        self::assertFalse($res['queued'], 'no e-mail known yet');
         $token = substr($res['url'], (int) strpos($res['url'], '#claim-') + 7);
         self::assertSame(['playerId' => 'kub', 'userId' => null], self::getContainer()->get(ClaimTokens::class)->peek($token));
 
@@ -138,7 +138,7 @@ final class PlayerAndAccountHandlersTest extends HandlerTestCase
 
         $this->as($this->admin());
         $res = $this->exec(IssueClaimLink::class, ['playerId' => 'kub', 'send' => true]);
-        self::assertTrue($res['sent']);
+        self::assertTrue($res['queued']);
         self::getContainer()->get(LeagueMailer::class)->flush();
         self::assertEmailAddressContains(self::getMailerMessage() ?? self::fail(), 'To', 'kub@example.com');
     }
@@ -159,5 +159,35 @@ final class PlayerAndAccountHandlersTest extends HandlerTestCase
         $stored = $this->users()->find($ali->id) ?? self::fail();
         self::assertTrue($hasher->isPasswordValid($stored, 'brand-new-pass'));
         self::assertFalse($hasher->isPasswordValid($stored, 'secret-pass-1'), 'the old password no longer works');
+    }
+
+    public function testUsingOneLinkRevokesEveryOtherUnusedLinkOfThatAccount(): void
+    {
+        $ali = $this->player('ali');
+        self::assertNotNull($ali);
+        $tokens = self::getContainer()->get(ClaimTokens::class);
+        $first = $tokens->issueForUser($ali->id);      // two "Zapomenuté heslo" mails
+        $second = $tokens->issueForUser($ali->id);
+        $adminLink = $tokens->issueForPlayer('ali', null);
+
+        $this->as(null);
+        $this->exec(ClaimProfile::class, ['token' => $first, 'email' => 'ali@example.com', 'password' => 'brand-new-pass']);
+        self::assertNull($tokens->peek($second), 'the second reset mail no longer works');
+        self::assertNull($tokens->peek($adminLink), 'nor an older admin claim link');
+        $this->denied(ClaimProfile::class, ['token' => $second, 'email' => 'ali@example.com', 'password' => 'takeover-pass'], 'neplatný');
+    }
+
+    public function testChangePasswordRevokesPendingLinks(): void
+    {
+        $ali = $this->player('ali');
+        self::assertNotNull($ali);
+        $tokens = self::getContainer()->get(ClaimTokens::class);
+        $reset = $tokens->issueForUser($ali->id);
+        $claim = $tokens->issueForPlayer('ali', null);
+
+        $this->as($ali);
+        $this->exec(ChangePassword::class, ['currentPassword' => 'secret-pass-1', 'newPassword' => 'brand-new-pass']);
+        self::assertNull($tokens->peek($reset));
+        self::assertNull($tokens->peek($claim));
     }
 }

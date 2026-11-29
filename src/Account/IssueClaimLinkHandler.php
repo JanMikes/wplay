@@ -25,7 +25,12 @@ final readonly class IssueClaimLinkHandler
     ) {
     }
 
-    /** @return array{url: string, expires: string, email: ?string, sent: bool} */
+    /**
+     * `queued` = a mail was handed over for sending after the response; delivery is not confirmed
+     * (failures are logged) — the admin can always copy the link.
+     *
+     * @return array{url: string, expires: string, email: ?string, queued: bool}
+     */
     public function __invoke(IssueClaimLink $c): array
     {
         $admin = $this->actor->requireAdmin();
@@ -40,6 +45,6 @@ final readonly class IssueClaimLinkHandler
             $queued = true;
         }
 
-        return ['url' => $url, 'expires' => $expires->format('Y-m-d'), 'email' => $email, 'sent' => $queued];
+        return ['url' => $url, 'expires' => $expires->format('Y-m-d'), 'email' => $email, 'queued' => $queued];
     }
 }

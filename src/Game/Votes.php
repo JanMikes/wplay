@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Game;
 
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 use App\Doc\DocumentStore;
 
 /**
@@ -26,7 +26,7 @@ final readonly class Votes
             if (!isset($active[(string) ($vote['pid'] ?? '')])) {
                 continue;
             }
-            $v = DeepMerge::toArray($vote['v'] ?? [])[$gameId] ?? null;
+            $v = JsonObject::toArray($vote['v'] ?? [])[$gameId] ?? null;
             if (1 === $v) {
                 ++$yes;
             } elseif (0 === $v) {

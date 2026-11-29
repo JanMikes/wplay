@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Bus;
 
-use App\Doc\DeepMerge;
-use App\Doc\DocPath;
+use App\Doc\JsonObject;
+use App\Doc\Ids;
 
 /** Typed, strict access to a decoded JSON command payload. Every getter throws InvalidCommand. */
 final readonly class Payload
@@ -60,6 +60,16 @@ final readonly class Payload
         return $v;
     }
 
+    /** Like nullableInt(), but the key must be present: an explicit null means "clear", a missing key is an error. */
+    public function requiredNullableInt(string $key, int $min, int $max): ?int
+    {
+        if (!$this->has($key)) {
+            throw new InvalidCommand("{$key}: chybí (pro smazání pošli null).");
+        }
+
+        return $this->nullableInt($key, $min, $max);
+    }
+
     public function nullableInt(string $key, int $min, int $max): ?int
     {
         return null === ($this->data[$key] ?? null) ? null : $this->int($key, $min, $max);
@@ -88,7 +98,7 @@ final readonly class Payload
     public function id(string $key): string
     {
         $v = $this->data[$key] ?? null;
-        if (!\is_string($v) || !DocPath::validId($v)) {
+        if (!\is_string($v) || !Ids::valid($v)) {
             throw new InvalidCommand("{$key}: neplatné id.");
         }
 
@@ -108,7 +118,7 @@ final readonly class Payload
             throw new InvalidCommand("{$key}: seznam nejvýš {$max} id.");
         }
         foreach ($v as $id) {
-            if (!\is_string($id) || !DocPath::validId($id)) {
+            if (!\is_string($id) || !Ids::valid($id)) {
                 throw new InvalidCommand("{$key}: neplatné id.");
             }
         }
@@ -151,6 +161,6 @@ final readonly class Payload
     /** @param array<string, mixed>|\stdClass $raw */
     public static function from(array|\stdClass $raw): self
     {
-        return new self(DeepMerge::toArray($raw));
+        return new self(JsonObject::toArray($raw));
     }
 }

@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Tournament;
 
 use App\Doc\AccessDenied;
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 
 /**
  * The live-table clock and controls (spec "Živý stůl"), computed with the SERVER clock so a TV and
  * phones with skewed clocks agree. Same maths as the UI's liveCalc(): a level lasts levelMin
  * minutes, advances by itself while running and stays on the last level.
+ *
+ * A "time" call stops the clock for 30 s. It ends when an admin decides ("timeend") or by itself
+ * at `until` — whichever is first; the clock then resumes from that moment. Every reader (state())
+ * and every action sees the expired call as already ended, so nobody has to send "timeend".
  */
 final class LiveClock
 {
@@ -25,9 +29,9 @@ final class LiveClock
      */
     public static function state(array $t, int $now): array
     {
-        $live = DeepMerge::toArray($t['live'] ?? []);
+        $live = self::effective($t, $now);
         $levels = max(1, \count(self::blinds($t)));
-        $duration = (int) (max(1, (float) ($t['levelMin'] ?? 15)) * 60_000);
+        $duration = self::duration($t);
         $level = (int) ($live['level'] ?? 0);
         $remaining = (int) ($live['remaining'] ?? $duration);
         $running = (bool) ($live['running'] ?? false);
@@ -56,8 +60,13 @@ final class LiveClock
      */
     public static function apply(array $t, string $action, int $now): array
     {
-        $live = DeepMerge::toArray($t['live'] ?? []);
+        $live = self::effective($t, $now);
+        $t['live'] = $live;
         $c = self::state($t, $now);
+        $timeoutRuns = null !== ($live['timeout'] ?? null);
+        if ($timeoutRuns && \in_array($action, ['toggle', 'next', 'prev', 'reset'], true)) {
+            throw new AccessDenied('Běží time – nejdřív ho ukonči tlačítkem „Rozhodnuto“.');
+        }
 
         if ('toggle' === $action) {
             return $c['running']
@@ -83,11 +92,11 @@ final class LiveClock
         }
         if (1 === preg_match('/^time:([A-Za-z0-9_-]{1,64})$/', $action, $m)) {
             $player = $m[1];
-            $times = DeepMerge::toArray($live['times'] ?? []);
+            $times = JsonObject::toArray($live['times'] ?? []);
             if (!\in_array($player, (array) ($t['playerIds'] ?? []), true)) {
                 throw new AccessDenied('Hráč v turnaji nehraje.');
             }
-            if (null !== ($live['timeout'] ?? null)) {
+            if ($timeoutRuns) {
                 throw new AccessDenied('Už běží jiný time.');
             }
             if ((int) ($times[$player] ?? 0) >= self::TIMES_PER_GAME) {
@@ -101,20 +110,55 @@ final class LiveClock
             ] + $live;
         }
         if ('timeend' === $action) {
-            $timeout = DeepMerge::toArray($live['timeout'] ?? []);
-            if ([] === $timeout) {
-                return $live; // already decided (e.g. two devices pressed it) — idempotent
-            }
-            $live['timeout'] = null;
-            if (!empty($timeout['resume'])) {
-                $live['running'] = true;
-                $live['startedAt'] = $now - ($c['duration'] - (int) ($live['remaining'] ?? $c['duration']));
-            }
-
-            return $live;
+            // already decided or already expired (effective() ended it) — idempotent
+            return $timeoutRuns ? self::endTimeout($live, $now, self::duration($t)) : $live;
         }
 
         throw new AccessDenied('Neznámá akce živého stolu.');
+    }
+
+    /**
+     * The stored `live` object with an expired time call already ended (resumed from `until`).
+     *
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, mixed>
+     */
+    public static function effective(array $t, int $now): array
+    {
+        $live = JsonObject::toArray($t['live'] ?? []);
+        $timeout = JsonObject::toArray($live['timeout'] ?? []);
+        if ([] !== $timeout && (int) ($timeout['until'] ?? 0) <= $now) {
+            $live = self::endTimeout($live, (int) $timeout['until'], self::duration($t));
+        }
+
+        return $live;
+    }
+
+    /**
+     * Ends the running time call at $at (never later than its `until`).
+     *
+     * @param array<string, mixed> $live
+     *
+     * @return array<string, mixed>
+     */
+    private static function endTimeout(array $live, int $at, int $duration): array
+    {
+        $timeout = JsonObject::toArray($live['timeout'] ?? []);
+        $at = min($at, (int) ($timeout['until'] ?? $at));
+        $live['timeout'] = null;
+        if (!empty($timeout['resume'])) {
+            $live['running'] = true;
+            $live['startedAt'] = $at - ($duration - (int) ($live['remaining'] ?? $duration));
+        }
+
+        return $live;
+    }
+
+    /** @param array<string, mixed> $t */
+    private static function duration(array $t): int
+    {
+        return (int) (max(1, (float) ($t['levelMin'] ?? 15)) * 60_000);
     }
 
     /**

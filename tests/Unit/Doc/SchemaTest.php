@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Doc;
 
 use App\Doc\AccessDenied;
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 use App\Doc\Json;
 use App\Doc\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,7 +32,7 @@ final class SchemaTest extends TestCase
     /** @return array<string, mixed> */
     private static function doc(string $json): array
     {
-        return DeepMerge::toArray(Json::decode($json));
+        return JsonObject::toArray(Json::decode($json));
     }
 
     /** @return iterable<string, array{string, string, string}> */

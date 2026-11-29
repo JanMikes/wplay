@@ -6,12 +6,16 @@ namespace App\Doc;
 
 use App\Auth\User;
 use App\Auth\UserRepository;
+use Symfony\Component\Clock\ClockInterface;
 
 /** Builds the per-viewer sync payload for GET /api/state. */
 final readonly class StateBuilder
 {
-    public function __construct(private DocumentStore $docs, private UserRepository $users)
-    {
+    public function __construct(
+        private DocumentStore $docs,
+        private UserRepository $users,
+        private ClockInterface $clock, // the same clock the handlers use, so the UI's offset matches the stored times
+    ) {
     }
 
     /** @return array<string, mixed> */
@@ -41,7 +45,7 @@ final readonly class StateBuilder
         return [
             'rev' => $rev,
             'full' => $full,
-            'now' => (int) (microtime(true) * 1000),
+            'now' => (int) $this->clock->now()->format('Uv'),
             'docs' => $docs,
             'me' => null === $user ? null : [
                 'id' => $user->id,

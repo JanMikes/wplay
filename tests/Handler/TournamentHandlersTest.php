@@ -94,6 +94,21 @@ final class TournamentHandlersTest extends HandlerTestCase
         self::assertSame(3, $this->doc('tournaments', $id)['bonus']['ali']['klasika']);
     }
 
+    public function testClearingAResultMustBeExplicit(): void
+    {
+        $id = $this->tournament();
+        $this->as($this->admin());
+        $cell = ['tournamentId' => $id, 'playerId' => 'ali', 'gameId' => 'klasika'];
+        $this->exec(RecordGameResult::class, $cell + ['points' => 2]);
+        try {
+            $this->exec(RecordGameResult::class, $cell + ['bonus' => 1]); // no `points` key
+            self::fail('a payload without `points` must be refused, not read as "clear the score"');
+        } catch (\App\Bus\InvalidCommand $e) {
+            self::assertStringContainsString('points', $e->getMessage());
+        }
+        self::assertSame(2, $this->doc('tournaments', $id)['scores']['ali']['klasika']);
+    }
+
     public function testStartingALiveTableSendsThePreviousOneBackToPlanned(): void
     {
         $t1 = $this->tournament();

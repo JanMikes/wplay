@@ -105,6 +105,12 @@ A failed send never breaks the action (logged; the admin can still copy the link
   logout; fails on any console error, 5xx, or **any third-party request**. CI runs it against the production image.
 
 ## 10. Known limits / backlog
+* The UI still recomputes two server rules for display: the jackpot balance (`app.js jackpot()` vs
+  `JackpotBalance`) and vote tallies (`gameVotes()` vs `Votes::tally`). They match today (cross-checked by
+  `testJackpotBalanceOnTheProductionShapedFixture`); the cleaner follow-up is to publish both from `/api/state`.
+* The live-table clock state is computed twice on purpose: by `LiveClock` (authoritative, server time) and by
+  `liveOf()/liveCalc()` in `app.js` for rendering between polls; the local `liveAct()` math only drives the
+  unsaved demo/preview.
 * An open page keeps the identity it loaded at boot: after the session ends elsewhere (password reset on another
   device) it still shows signed-in controls until reloaded; the server refuses its writes. Follow-up: reload `me`
   on a 401/403 from `/api/command`.

@@ -23,6 +23,6 @@ final readonly class AccountMailListener
     #[AsMessageHandler(bus: 'event.bus')]
     public function onClaimLink(ClaimLinkMailRequested $e): void
     {
-        $this->mailer->claimLink($e->email, $e->nick, $e->url, $e->expires, $e->reset, defer: true);
+        $this->mailer->claimLink($e->email, $e->nick, $e->url, $e->expires, $e->reset);
     }
 }

@@ -25,7 +25,7 @@ final readonly class RecordGameResult implements Command
             $p->id('tournamentId'),
             $p->id('playerId'),
             $p->id('gameId'),
-            $p->nullableInt('points', 0, 100),
+            $p->requiredNullableInt('points', 0, 100),
             $p->nullableInt('bonus', 0, 100),
         );
     }

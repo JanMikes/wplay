@@ -35,8 +35,18 @@ final readonly class Accounts
         $user->email = $this->email($email, $user->id);
         $user->setPassword($this->hasher->hashPassword($user, $password));
         $this->users->save($user);
+        $this->revokeLinks($user);
 
         return $user;
+    }
+
+    /** New credentials retire every unused reset/claim link of the account — a second mail can't be used later. */
+    public function revokeLinks(User $user): void
+    {
+        $this->tokens->revokeForUser($user->id);
+        if (null !== $user->playerId) {
+            $this->tokens->revokeForPlayer($user->playerId);
+        }
     }
 
     /** The account of a removed player can no longer sign in (spec: the login is disabled). */

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console;
 
-use App\Doc\DeepMerge;
-use App\Doc\DocPath;
+use App\Doc\JsonObject;
+use App\Doc\Ids;
 use App\Doc\DocumentStore;
 use App\Doc\Json;
 use App\Doc\Schema;
@@ -34,18 +34,18 @@ final readonly class ImportSnapshotCommand
         #[Option('Replace documents that already exist')] bool $force = false,
     ): int {
         $raw = '-' === $file ? stream_get_contents(\STDIN) : file_get_contents($file);
-        $data = DeepMerge::toArray(Json::decode((string) $raw));
+        $data = JsonObject::toArray(Json::decode((string) $raw));
         $counts = $this->docs->transactional(function (DocumentStore $docs) use ($data, $force) {
             if (!$force && [] !== $docs->all('tournaments')) {
                 throw new \RuntimeException('League already has tournaments; use --force to merge over them.');
             }
             $counts = [];
             foreach (self::COLLECTIONS as $c) {
-                foreach (DeepMerge::toArray($data[$c] ?? []) as $id => $doc) {
+                foreach (JsonObject::toArray($data[$c] ?? []) as $id => $doc) {
                     $id = (string) $id;
-                    $doc = DeepMerge::toArray($doc);
+                    $doc = JsonObject::toArray($doc);
                     unset($doc['uid'], $doc['hasPw']);
-                    if (!DocPath::validId($id)) {
+                    if (!Ids::valid($id)) {
                         throw new \RuntimeException("Invalid id {$c}/{$id}");
                     }
                     $doc['id'] = $id;

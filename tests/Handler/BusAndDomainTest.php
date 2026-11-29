@@ -8,7 +8,7 @@ use App\Bus\Command;
 use App\Bus\CommandRegistry;
 use App\Bus\TransactionMiddleware;
 use App\Doc\AccessDenied;
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 use App\Doc\Json;
 use App\Doc\Schema;
 use App\Player\CreatePlayer;
@@ -78,11 +78,11 @@ final class BusAndDomainTest extends HandlerTestCase
     public function testTheLeagueExportShapeFitsTheSchema(): void
     {
         // sanitised fixture with the exact shape of the production import (no real data)
-        $export = DeepMerge::toArray(Json::decode((string) file_get_contents(__DIR__.'/../fixtures/league-export.json')));
+        $export = JsonObject::toArray(Json::decode((string) file_get_contents(__DIR__.'/../fixtures/league-export.json')));
         $count = 0;
         foreach ($export as $collection => $docs) {
-            foreach (DeepMerge::toArray($docs) as $id => $doc) {
-                Schema::validate((string) $collection, (string) $id, DeepMerge::toArray($doc));
+            foreach (JsonObject::toArray($docs) as $id => $doc) {
+                Schema::validate((string) $collection, (string) $id, JsonObject::toArray($doc));
                 ++$count;
             }
         }

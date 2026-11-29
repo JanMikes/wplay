@@ -57,11 +57,11 @@ final class MailTest extends ApiTestCase
 
         $res = $this->command('IssueClaimLink', ['playerId' => 'kub'])['data'];
         self::assertSame('kub@example.com', $res['email']);
-        self::assertFalse($res['sent']);
+        self::assertFalse($res['queued']);
         self::assertEmailCount(0);
 
         $res = $this->command('IssueClaimLink', ['playerId' => 'kub', 'send' => true])['data'];
-        self::assertTrue($res['sent']);
+        self::assertTrue($res['queued']);
         self::assertEmailCount(1);
         $mail = self::getMailerMessage();
         self::assertInstanceOf(Email::class, $mail);

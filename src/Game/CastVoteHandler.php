@@ -6,7 +6,7 @@ namespace App\Game;
 
 use App\Auth\Actor;
 use App\Doc\AccessDenied;
-use App\Doc\DeepMerge;
+use App\Doc\JsonObject;
 use App\Doc\DocumentStore;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -28,13 +28,13 @@ final readonly class CastVoteHandler
             throw new AccessDenied('O této hře se nehlasuje.');
         }
         $pid = (string) $me['id'];
-        $votes = DeepMerge::toArray($this->docs->get('votes', $pid)['v'] ?? []);
+        $votes = JsonObject::toArray($this->docs->get('votes', $pid)['v'] ?? []);
         if (($votes[$c->gameId] ?? null) === $c->value) {
             unset($votes[$c->gameId]);
         } else {
             $votes[$c->gameId] = $c->value;
         }
-        $this->docs->put('votes', $pid, ['pid' => $pid, 'v' => DeepMerge::obj($votes)]);
+        $this->docs->put('votes', $pid, ['pid' => $pid, 'v' => JsonObject::obj($votes)]);
         $this->promoter->promote();
 
         return null;

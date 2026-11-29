@@ -98,18 +98,18 @@ final class Schema
 
                     return;
                 case 'map':
-                    DeepMerge::isObject($v) || [] === $v || $fail();
-                    $a = DeepMerge::toArray($v);
+                    JsonObject::isObject($v) || [] === $v || $fail();
+                    $a = JsonObject::toArray($v);
                     \count($a) <= $type[2] || $fail();
                     foreach ($a as $k => $x) {
-                        DocPath::validId((string) $k) || $fail();
+                        Ids::valid((string) $k) || $fail();
                         self::check($type[1], $x, "{$at}.{$k}");
                     }
 
                     return;
                 case 'obj':
-                    DeepMerge::isObject($v) || [] === $v || $fail();
-                    foreach (DeepMerge::toArray($v) as $k => $x) {
+                    JsonObject::isObject($v) || [] === $v || $fail();
+                    foreach (JsonObject::toArray($v) as $k => $x) {
                         isset($type[1][$k]) || throw new AccessDenied("Neznámé pole: {$at}.{$k}");
                         self::check($type[1][$k], $x, "{$at}.{$k}");
                     }
@@ -120,8 +120,8 @@ final class Schema
 
         $parts = explode(':', (string) $type);
         match ($parts[0]) {
-            'id' => (\is_string($v) && DocPath::validId($v)) || $fail(),
-            'id?' => (\is_string($v) && ('' === $v || DocPath::validId($v))) || null === $v || $fail(),
+            'id' => (\is_string($v) && Ids::valid($v)) || $fail(),
+            'id?' => (\is_string($v) && ('' === $v || Ids::valid($v))) || null === $v || $fail(),
             'str' => (\is_string($v) && mb_strlen($v) <= (int) $parts[1]) || $fail(),
             'date' => (\is_string($v) && ('' === $v || 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/', $v))) || null === $v || $fail(),
             'bool' => \is_bool($v) || $fail(),
