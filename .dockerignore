@@ -1,0 +1,12 @@
+.git
+.github
+.env.local
+.env.*.local
+.phpunit.cache
+var
+vendor
+tests
+docs
+compose.yaml
+*.md
+!README.md

@@ -1,0 +1,63 @@
+# Local development stack (production lives in lily.srv: apps/wplay/compose.yaml).
+#   docker compose up -d   ->  http://localhost:8088
+services:
+  web:
+    image: ghcr.io/thedevs-cz/php:8.5
+    working_dir: /app
+    volumes:
+      - .:/app
+      - ./.docker/on-startup.sh:/docker-entrypoint.d/on-startup.sh
+    environment:
+      APP_ENV: dev
+      DATABASE_HOST: database
+      DATABASE_URL: postgresql://wplay:wplay@database:5432/wplay?serverVersion=17&charset=utf8
+      SESSION_DSN: pgsql:host=database;port=5432;dbname=wplay;user=wplay;password=wplay
+      SERVER_NAME: ":80"
+      MAILER_DSN: smtp://mailpit:1025
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    depends_on:
+      database:
+        condition: service_healthy
+
+  # Catches all outgoing mail in dev: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "${MAILPIT_PORT:-8035}:8025"
+
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wplay
+      POSTGRES_USER: wplay
+      POSTGRES_PASSWORD: wplay
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "wplay", "-U", "wplay"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${DATABASE_PORT:-55432}:5432"
+    volumes:
+      - database_data:/var/lib/postgresql/data
+
+  # End-to-end UI test in the official Playwright image:  make e2e
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    profiles: [e2e]
+    working_dir: /e2e
+    volumes:
+      - ./tests/e2e:/e2e
+    environment:
+      BASE_URL: http://web
+      MAILPIT_URL: http://mailpit:8025
+      E2E_ADMIN_EMAIL: e2e-admin@example.test
+      E2E_ADMIN_PASSWORD: e2e-admin-pass
+    command: sh -c "npm install --no-audit --no-fund --silent && node smoke.mjs"
+    depends_on:
+      - web
+      - mailpit
+
+volumes:
+  database_data:

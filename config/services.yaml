@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+parameters:
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Auth/User.php'
+            - '../src/Doc/DocPath.php'
+            - '../src/Doc/AccessDenied.php'
+            - '../src/Kernel.php'
+
+    # Sessions live in Postgres so both blue-green generations share them.
+    Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
+        arguments:
+            - '%env(SESSION_DSN)%'
+            - { db_table: sessions, lock_mode: 1 }   # LOCK_ADVISORY

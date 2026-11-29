@@ -1,0 +1,20 @@
+# Overlay for CI / pre-release checks: run the E2E suite against the PRODUCTION image.
+#   docker compose -f compose.yaml -f compose.ci.yaml up -d --build --wait
+services:
+  web:
+    image: wplay:ci
+    build:
+      context: .
+      args:
+        APP_VERSION: ci
+    volumes: !reset []
+    ports: !override
+      - "${WEB_PORT:-8088}:80"
+    environment:
+      APP_ENV: prod
+      APP_SECRET: ci-only-not-a-secret-0123456789abcdef
+      DATABASE_HOST: database
+      DATABASE_URL: postgresql://wplay:wplay@database:5432/wplay?serverVersion=17&charset=utf8
+      SESSION_DSN: pgsql:host=database;port=5432;dbname=wplay;user=wplay;password=wplay
+      MAILER_DSN: smtp://mailpit:1025
+      DEFAULT_URI: http://web

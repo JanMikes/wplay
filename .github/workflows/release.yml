@@ -1,0 +1,31 @@
+# Release — build the image and deploy to lily via the shared reusable workflow (TheDevs-cz/ci).
+# _ship.yml builds + pushes ghcr.io/janmikes/wplay and HMAC-POSTs
+# https://deploy.lily.srv.thedevs.cz/hooks/wplay; the box executor runs /srv/wplay/deploy.sh <sha>.
+# Runs only after CI succeeded on main. Secret DEPLOY_WEBHOOK_SECRET = per-app HMAC key
+# (mirrored from the box /srv/webhook/secrets.env); passed explicitly (cross-owner reusable workflow).
+
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ship:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    uses: TheDevs-cz/ci/.github/workflows/_ship.yml@v1
+    secrets:
+      DEPLOY_WEBHOOK_SECRET: ${{ secrets.DEPLOY_WEBHOOK_SECRET }}
+    with:
+      app: wplay
+      image: ghcr.io/janmikes/wplay
+      deploy_host: lily.srv.thedevs.cz
+      build_args: APP_VERSION=${{ github.event.workflow_run.head_sha }}
+      await_deploy: false   # fleet convention: no per-app D27 checks token seeded (lily D-log)
+      deploy_sha: true

@@ -1,0 +1,75 @@
+{
+ "klasika": {
+  "bonus": "AA",
+  "id": "klasika",
+  "name": "Klasika",
+  "order": 1
+ },
+ "double": {
+  "bonus": "2:0",
+  "id": "double",
+  "name": "Double",
+  "order": 2,
+  "rules": "Double = při all-inu se rozdává DVAKRÁT.\n\n1. Někdo jde all-in a druhý ho dorovná → oba otočí karty.\n2. Rozdá se zbytek karet, které na stole před all-inem ještě nebyly. To je 1. kolo.\n3. Pod ně se rozdá druhá řada zbývajících nových karet. To je 2. kolo. Karty 1. kola zůstávají ležet a karty, které byly na stole už před all-inem (třeba flop), platí pro obě kola.\n\n→ Vyřadit tě soupeř může jen v případě, že vyhraje 2:0.\n\nBonus „2:0“: vyřadíš soupeře výhrou v obou kolech."
+ },
+ "premiovka": {
+  "bonus": "3 karty > Flop",
+  "id": "premiovka",
+  "name": "Premiovka",
+  "order": 3,
+  "rules": "Premiovka = hraješ se 3 kartami a jednu zahodíš po flopu.\n\n1. Každý dostane 3 karty.\n2. Před flopem se normálně sází.\n3. Otočí se flop. Každý hráč, který je ještě ve hře, se zbaví jedné karty – dál hraješ už jen se 2 kartami jako v klasice.\n4. Pak turn, river a sázky jako obvykle.\n\nAll-in před flopem: karty se NEUKAZUJÍ hned. Nejdřív se otočí flop, každý zahodí svou třetí kartu a teprve potom se zbylé 2 karty otočí a dorozdá se turn a river.\n\nBonus „3 karty > Flop“: vyhraješ all-in, do kterého se šlo ještě před flopem (se 3 kartami v ruce)."
+ },
+ "kinder": {
+  "bonus": "7-2",
+  "id": "kinder",
+  "name": "Kinder",
+  "order": 4,
+  "rules": "Kinder = klasika s odměnou za nejhorší ruku 7-2.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Kdo vyhraje pot s kartami 7 a 2 v ruce (jakýmkoliv způsobem, klidně bluffem), dostane od každého soupeře, který v té hře hrál, hodnotu aktuálního big blindu.\n3. Karty musí ukázat – bez ukázání 7-2 odměna není.\n\n→ Remíza (SPLIT potu) se nepočítá.\n\nBonus „7-2“: vyhraješ pot s kartami 7-2 v ruce a ukážeš je."
+ },
+ "omaha": {
+  "bonus": "Poker",
+  "id": "omaha",
+  "name": "Omaha",
+  "order": 5,
+  "rules": "Omaha = každý má 4 karty, ale hraješ PRÁVĚ se 2 z nich.\n\n1. Každý dostane 4 karty. Sází se jako v klasice – preflop, flop, turn, river.\n2. Výsledná kombinace je vždy přesně 2 karty z ruky + přesně 3 karty ze stolu. Nikdy ne 1, 3 nebo 4 karty z ruky.\n3. Při all-inu se otočí všechny 4 karty a dorozdá se stůl.\n4. Na konci si každý hráč sám vytáhne 2 karty, se kterými hraje, a zbylé 2 odsune. Platí jen ty 2 vytažené karty.\n\n→ Když si hráč vytáhne špatné karty a přehlédne lepší kombinaci, je to jeho chyba – platí, co vytáhl.\n\n! Kdo v rozdání nehraje, do výběru karet nemluví a nikomu neradi.\n\nBonus „Poker“: vyhraješ pot s pokerem (čtveřicí)."
+ },
+ "lovecky": {
+  "bonus": "Vyřazení",
+  "id": "lovecky",
+  "name": "Lovecký",
+  "order": 6,
+  "rules": "Lovecký = klasika, kde má každý na hlavě odměnu 100 Kč.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Na začátku hry si každý položí před sebe 100 Kč.\n3. Kdo někoho vyřadí, bere si jeho stovku.\n\n→ Čím víc hráčů vyřadíš, tím víc stovek si odneseš.\n\nBonus „Vyřazení“: za každého hráče, kterého vyřadíš."
+ },
+ "odhalena": {
+  "bonus": "Dvojka nahoře",
+  "id": "odhalena",
+  "name": "Odhalená",
+  "novinka": true,
+  "order": 7,
+  "rules": "Odhalená = klasika, kde každý ukazuje jednu svou kartu.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Po rozdání se každý podívá na obě karty, jednu si vybere a otočí lícem nahoru. Druhou nechá skrytou.\n3. Otáčí se všichni najednou (na povel „teď“), aby nikdo nereagoval na ostatní.\n4. Pak se normálně hraje preflop, flop, turn a river.\n\nBlindy: na stole je víc informací a hraje se opatrněji, proto doporučujeme kratší levely (zhruba poloviční), aby hra nevázla.\n\nBonus „Dvojka nahoře“: na konci se ukážou karty – kdo vyhraje s otočenou dvojkou, bere bonus."
+ },
+ "vymena": {
+  "bonus": "Vyměněná výhra",
+  "id": "vymena",
+  "name": "Výměna",
+  "novinka": true,
+  "order": 8,
+  "rules": "Výměna = klasika, kde si můžeš před flopem vyměnit jednu kartu.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Před flopem má každý hráč, když je na řadě (začíná hráč po big blindu), možnost vyměnit jednu kartu z ruky.\n3. Kdo mění, dá okamžitě do potu hodnotu big blindu jako poplatek za výměnu. Teprve potom normálně hraje – dorovná big blind, zvýší, nebo složí karty (poplatek pak propadá).\n4. Hráč na big blindu si kartu vyměnit může zdarma – jeho big blind už v potu leží. Vymění si ji ale až ve chvíli, kdy na něj přijde řada.\n5. Vyhozená karta jde lícem dolů bokem – nikdo ji nevidí. Nová karta se bere z balíčku lícem dolů.\n\n+ Výhoda small blindu: pokud v rozdání někdo vyměnil kartu a hráč na small blindu nechce pokračovat, složí karty a vezme si svůj small blind zpět.\n\n→ Poplatek za výměnu je navíc k sázce – měň jen když to opravdu stojí za to.\n\nBonus „Vyměněná výhra“: vyhraješ all-in díky kartě, kterou jsi dostal výměnou."
+ },
+ "predkrm": {
+  "bonus": "Do páru",
+  "id": "predkrm",
+  "name": "Předkrm",
+  "novinka": true,
+  "order": 9,
+  "rules": "Předkrm = klasika, kde se první karta flopu otočí už před sázením.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Hned po rozdání se doprostřed stolu otočí jedna karta lícem nahoru. Je to první karta flopu.\n3. Pak se sází před flopem – už s vědomím, jaká karta na stole leží.\n4. Na flopu se dootočí už jen 2 karty, pak turn a river jako obvykle. Na stole je celkem 5 karet.\n\nBonus „Do páru“: vyhraješ pot a v ruce máš kartu stejné hodnoty jako odhalená karta (např. uprostřed leží devítka a ty držíš devítku)."
+ },
+ "mrtva": {
+  "bonus": "S mrtvou kartou",
+  "id": "mrtva",
+  "name": "Mrtvá karta",
+  "novinka": true,
+  "order": 10,
+  "rules": "Mrtvá karta = klasika, kde jedna hodnota karet vůbec neplatí.\n\n1. Hraje se jako klasický Texas Hold'em, každý dostane 2 karty.\n2. Po rozdání se z balíčku otočí jedna karta doprostřed stolu. Její hodnota je pro toto rozdání MRTVÁ.\n3. Pak se normálně hraje – flop, turn a river.\n4. Karty mrtvé hodnoty se nepočítají nikde – ani v ruce, ani na stole.\n\n→ Příklad: mrtvá je dáma. Držíš dámu a eso → hraješ jen s esem. Padnou-li na flopu dvě dámy, hrají všichni jen se zbylými třemi kartami stolu.\n\nBonus „S mrtvou kartou“: vyhraješ pot, i když máš v ruce mrtvou kartu."
+ }
+}
