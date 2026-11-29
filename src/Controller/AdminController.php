@@ -34,7 +34,7 @@ final class AdminController
     {
         $playerId = $this->playerId($request, $user);
         $token = $this->claims->issue($playerId, $user?->id);
-        $url = $request->getSchemeAndHttpHost().'/#claim-'.$token;
+        $url = $this->mailer->link('/#claim-'.$token);
         $expires = new \DateTimeImmutable(ClaimTokens::TTL);
         $email = $this->users->findByPlayer($playerId)?->email;
         $sent = false;

@@ -40,9 +40,10 @@ final class AuthController
 
     /** Handled by the json_login authenticator; this body only runs if it is misconfigured. */
     #[Route('/api/auth/login', name: 'api_login', methods: ['POST'])]
-    public function login(): never
+    public function login(): JsonResponse
     {
-        throw new \LogicException('json_login handles this route.');
+        // Reached only when json_login did not handle the request (e.g. not a JSON body).
+        return new JsonResponse(['code' => 'invalid_argument', 'message' => 'Neplatný požadavek.'], 400);
     }
 
     #[Route('/api/auth/logout', name: 'api_logout', methods: ['POST'])]
@@ -85,9 +86,10 @@ final class AuthController
         $user = \is_string($email) && '' !== trim($email) ? $this->users->findByEmail($email) : null;
         $player = null === $user?->playerId ? null : $this->docs->get('players', $user->playerId);
         if (null !== $user && null !== $user->email && null !== $player) {
-            $token = $this->claims->issue((string) $user->playerId, null);
-            $this->mailer->claimLink($user->email, (string) ($player['nick'] ?? ''), $request->getSchemeAndHttpHost().'/#claim-'.$token,
-                (new \DateTimeImmutable(ClaimTokens::TTL))->format('j. n. Y'), true);
+            // A reset link must not cancel a claim link an admin has just sent (anyone can trigger this).
+            $token = $this->claims->issue((string) $user->playerId, null, invalidateOthers: false);
+            $this->mailer->claimLink($user->email, (string) ($player['nick'] ?? ''), $this->mailer->link('/#claim-'.$token),
+                (new \DateTimeImmutable(ClaimTokens::TTL))->format('j. n. Y'), true, defer: true);
         }
 
         return new JsonResponse(['ok' => true]);
@@ -169,7 +171,7 @@ final class AuthController
             throw new AccessDenied('Zadej platný e-mail.');
         }
         if ($this->users->emailTaken($email, $exceptUserId)) {
-            throw new AccessDenied('Tento e-mail už používá jiný hráč.');
+            throw new AccessDenied('Tento e-mail nejde použít. Pokud už v lize účet máš, přihlas se nebo si obnov heslo.');
         }
 
         return $email;

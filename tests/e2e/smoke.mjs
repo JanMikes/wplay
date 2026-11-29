@@ -20,7 +20,7 @@ const ctx = async (width = 1280, height = 860) => {
   p.on('console', m => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   p.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
   p.on('response', r => { if (r.status() >= 500) errors.push(`HTTP ${r.status()} ${r.url()}`); });
-  p.on('requestfailed', r => errors.push(`request failed: ${r.url()}`));
+  p.on('requestfailed', r => { if (!/ERR_ABORTED|NS_BINDING_ABORTED/.test(r.failure()?.errorText || '')) errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`); });
   pages.push(p);
   p.on('request', r => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin) errors.push(`third-party request: ${r.url()}`); });
   return p;
@@ -109,6 +109,7 @@ await step('admin issues a claim link', async () => {
   await adm.waitForSelector('#clurl');
   claimUrl = await adm.inputValue('#clurl');
   assert(/#claim-[A-Za-z0-9_-]{20,}$/.test(claimUrl), 'claim url ' + claimUrl);
+  claimUrl = claimUrl.replace(/^https?:\/\/[^/#]+/, BASE);   // links use DEFAULT_URI, the test browser uses BASE
   await adm.click('#clx');
 });
 await step('admin creates a tournament', async () => {

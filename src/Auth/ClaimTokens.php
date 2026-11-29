@@ -15,11 +15,14 @@ final readonly class ClaimTokens
     {
     }
 
-    public function issue(string $playerId, ?string $createdBy): string
+    public function issue(string $playerId, ?string $createdBy, bool $invalidateOthers = true): string
     {
         $token = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
-        // A new link invalidates older unused links for the same player.
-        $this->db->executeStatement('DELETE FROM claim_token WHERE player_id = ? AND used_at IS NULL', [$playerId]);
+        // An admin-issued link invalidates older unused links for the same player; expired ones are pruned.
+        $this->db->executeStatement('DELETE FROM claim_token WHERE expires_at < now() - interval \'30 days\'');
+        if ($invalidateOthers) {
+            $this->db->executeStatement('DELETE FROM claim_token WHERE player_id = ? AND used_at IS NULL', [$playerId]);
+        }
         $this->db->insert('claim_token', [
             'token_hash' => hash('sha256', $token),
             'player_id' => $playerId,

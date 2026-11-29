@@ -13,22 +13,35 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * CSRF defence for the JSON API: every state-changing /api request must carry the custom
+ * CSRF defence for the JSON API: EVERY state-changing request (any path — the router decodes
+ * `/%61pi/…` to `/api/…`, so no prefix test) must carry the custom
  * `X-Requested-With: wplay` header (a cross-site form or simple request cannot set it, and a
  * preflighted one is refused by the browser — no CORS is configured). Runs before the firewall.
  * Also maps API errors to JSON.
  */
 final class ApiGuard
 {
+    /** Largest accepted request body. A tournament document is capped at 256 KiB by AccessPolicy. */
+    public const int MAX_BODY_BYTES = 393_216;
+
     #[AsEventListener(event: KernelEvents::REQUEST, priority: 100)]
     public function onRequest(RequestEvent $event): void
     {
         $req = $event->getRequest();
-        if (!$event->isMainRequest() || !str_starts_with($req->getPathInfo(), '/api/') || $req->isMethodSafe()) {
+        if (!$event->isMainRequest() || $req->isMethodSafe()) {
             return;
         }
         if ('wplay' !== $req->headers->get('X-Requested-With')) {
             $event->setResponse(new JsonResponse(['code' => 'invalid_argument', 'message' => 'Missing API header.'], 403));
+
+            return;
+        }
+        // Refuse oversized bodies before anything reads them (Caddy/PHP limits are the outer ring).
+        // A body without Content-Length (chunked) is refused too: browsers always send it for fetch().
+        $length = $req->headers->get('Content-Length') ?? ('' === (string) $req->server->get('CONTENT_LENGTH', '') ? null : (string) $req->server->get('CONTENT_LENGTH'));
+        $chunked = null === $length && str_contains(strtolower((string) $req->headers->get('Transfer-Encoding')), 'chunked');
+        if ($chunked || (null !== $length && (!ctype_digit($length) || (int) $length > self::MAX_BODY_BYTES))) {
+            $event->setResponse(new JsonResponse(['code' => 'invalid_argument', 'message' => 'Požadavek je příliš velký.'], 413));
         }
     }
 

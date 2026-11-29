@@ -82,6 +82,6 @@ player or reset its password; a new link invalidates older ones for the same pla
 | Actor | Can |
 |---|---|
 | Anyone | read everything public (pending players excluded); register (→ pending player); use a claim link; request a password reset e-mail |
-| Approved player | edit own `nick`/`avatar`; vote for self; create/edit/delete own proposals |
+| Approved player | edit own `nick`/`avatar`; vote for self; create/edit/delete own proposals (max 5 open) |
 | Pending player | sign in, see own pending profile; nothing else |
 | Admin | write tournaments, games, settings, jackpot, players (except server-owned `uid`/`pending`); approve/reject registrations; issue claim links (copy or e-mail) |

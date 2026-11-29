@@ -63,6 +63,8 @@ final class MailTest extends ApiTestCase
         $res = $this->api('POST', '/api/admin/claim-link', ['playerId' => 'kub', 'send' => true]);
         self::assertTrue($res['sent']);
         self::assertEmailCount(1);
-        self::assertStringContainsString((string) $res['url'], (string) self::getMailerMessage()?->toString());
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $mail);
+        self::assertStringContainsString((string) $res['url'], (string) $mail->getTextBody());
     }
 }

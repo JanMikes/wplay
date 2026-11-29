@@ -22,8 +22,7 @@ security:
                 success_handler: App\Auth\JsonAuthHandler
                 failure_handler: App\Auth\JsonAuthHandler
             login_throttling:
-                max_attempts: 5
-                interval: '5 minutes'
+                limiter: App\Auth\LoginRateLimiter   # per resolved account + per IP (rate_limiter.yaml)
             remember_me:
                 secret: '%kernel.secret%'
                 lifetime: 31536000        # 1 year — phones stay signed in between poker nights

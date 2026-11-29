@@ -14,6 +14,7 @@ final readonly class AccessPolicy
 {
     private const int MAX_DOC_BYTES = 262_144;
     private const array ADMIN_ONLY = ['tournaments', 'games', 'settings', 'jackpot'];
+    public const int MAX_OPEN_PROPOSALS = 5;
 
     public function __construct(private DocumentStore $docs)
     {
@@ -65,7 +66,7 @@ final readonly class AccessPolicy
         $me = $this->approvedPlayer($user);
 
         return $this->checked($path, match ($path->collection) {
-            'players' => $this->ownPlayer($op, $path, $existing, $data, $user),
+            'players' => null === $me ? throw new AccessDenied('Profil čeká na schválení správcem.') : $this->ownPlayer($op, $path, $existing, $data, $user),
             'votes' => $this->ownVote($op, $path, $next, $me),
             'proposals' => $this->ownProposal($op, $path, $existing, $next, $user, $me),
             default => throw new AccessDenied(),
@@ -148,6 +149,12 @@ final readonly class AccessPolicy
         }
         if (null !== $existing && ($existing['uid'] ?? null) !== $user->id) {
             throw new AccessDenied('Tohle není tvůj návrh.');
+        }
+        if (null === $existing && 'delete' !== $op) {
+            $open = \count(array_filter($this->docs->all('proposals'), static fn (array $p) => ($p['uid'] ?? null) === $user->id));
+            if ($open >= self::MAX_OPEN_PROPOSALS) {
+                throw new AccessDenied('Můžeš mít nejvýš '.self::MAX_OPEN_PROPOSALS.' otevřených návrhů.');
+            }
         }
         if ('delete' === $op) {
             return [];

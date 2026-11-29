@@ -5,3 +5,13 @@ rate_limiter:
         policy: sliding_window
         limit: 10
         interval: '15 minutes'
+    # login: 5 wrong passwords per account per IP / 5 min (nick, e-mail and id share it)
+    login_account:
+        policy: sliding_window
+        limit: 5
+        interval: '5 minutes'
+    # login: all attempts from one IP (a whole poker table may share one Wi-Fi IP)
+    login_ip:
+        policy: sliding_window
+        limit: 40
+        interval: '15 minutes'

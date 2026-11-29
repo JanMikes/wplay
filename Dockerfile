@@ -6,6 +6,8 @@ ENV APP_ENV="prod" \
     FRANKENPHP_WORKER=1
 
 RUN rm -f $PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini
+# Outer request-size ring (the app refuses > 384 KiB itself, before decoding)
+RUN printf 'post_max_size=1M\nupload_max_filesize=1M\nmax_input_vars=200\nexpose_php=Off\n' > $PHP_INI_DIR/conf.d/99-wplay-limits.ini
 
 COPY --link --chmod=755 .docker/on-startup.sh /docker-entrypoint.d/
 

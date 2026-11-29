@@ -10,9 +10,9 @@ final class ClaimTest extends ApiTestCase
     {
         $res = $this->api('POST', '/api/admin/claim-link', ['playerId' => $playerId]);
         $this->assertOk();
-        self::assertMatchesRegularExpression('~^http://localhost/#claim-[A-Za-z0-9_-]{32}$~', (string) $res['url']);
+        self::assertMatchesRegularExpression('~^https://wplay\.test/#claim-[A-Za-z0-9_-]{32}$~', (string) $res['url']);
 
-        return substr((string) $res['url'], \strlen('http://localhost/#claim-'));
+        return substr((string) $res['url'], \strlen('https://wplay.test/#claim-'));
     }
 
     /** @return array<string, mixed> */
