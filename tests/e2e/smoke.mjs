@@ -133,8 +133,15 @@ await step('live table: start clock', async () => {
   await adm.click('#goLive');
   await adm.waitForURL(/#zive/);
   await adm.waitForSelector('.pc');
-  await adm.click('.pbtn');
+  // Click like a mouse at the button's centre: a paused (half-transparent) timer once covered the play button.
+  const press = async () => { const b = await adm.locator('.pbtn').boundingBox(); await adm.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  await press();
+  await adm.waitForSelector('#ltimer:not(.paused)', { timeout: 5000 });
   await adm.waitForFunction(() => { const a = document.querySelector('#ltimer')?.textContent; return new Promise(r => setTimeout(() => r(a !== document.querySelector('#ltimer')?.textContent), 1300)); });
+  await press();                                              // pause
+  await adm.waitForSelector('#ltimer.paused', { timeout: 5000 });
+  await press();                                              // play again from the paused state
+  await adm.waitForSelector('#ltimer:not(.paused)', { timeout: 5000 });
   await shot(adm, '06-live');
 });
 await step('live table: knockout + winner -> next game', async () => {
