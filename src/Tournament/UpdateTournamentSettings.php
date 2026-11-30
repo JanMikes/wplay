@@ -18,7 +18,6 @@ final readonly class UpdateTournamentSettings implements Command
         public float|int $levelMin,
         public string $blinds,
         public bool $league,
-        public bool $tiebreakBonus,
         public ?int $buyIn,
         public array $payout,
     ) {
@@ -33,7 +32,6 @@ final readonly class UpdateTournamentSettings implements Command
             $p->number('levelMin', 1, 600),
             $p->text('blinds', 600),
             $p->bool('league', true),
-            $p->bool('tiebreakBonus', false),
             $p->nullableInt('buyIn', 0, 1_000_000_000),
             $p->nullableIntList('payout', 3, 0, 1_000_000_000),
         );

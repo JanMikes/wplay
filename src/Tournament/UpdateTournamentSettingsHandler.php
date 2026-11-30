@@ -22,7 +22,7 @@ final readonly class UpdateTournamentSettingsHandler
         Dates::assertValid($c->date);
         $this->tournaments->save([
             'name' => $c->name, 'date' => $c->date, 'levelMin' => $c->levelMin, 'blinds' => $c->blinds,
-            'league' => $c->league, 'tiebreakBonus' => $c->tiebreakBonus, 'buyIn' => $c->buyIn, 'payout' => $c->payout,
+            'league' => $c->league, 'buyIn' => $c->buyIn, 'payout' => $c->payout,
         ] + $this->tournaments->get($c->tournamentId));
 
         return null;

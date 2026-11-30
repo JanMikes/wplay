@@ -19,6 +19,9 @@
 > 8. *Login* → nickname from the list **or** e-mail ("Přihlásit se e-mailem"), because pending players
 >    and an admin without a player are not in the list.
 > 9. *Proposals* → at most 5 open proposals per player (abuse limit).
+> 10. *Tie-break by bonuses as a per-tournament option (`tiebreakBonus`)* → **always on** (owner, 2026-11-30):
+>     equal points are ranked by the number of bonuses, nothing else. The setting is gone; the stored
+>     `tiebreakBonus` field of older tournaments is ignored. This also re-ranks ties in finished tournaments.
 
 ---
 
@@ -267,7 +270,7 @@ Všechny výpočty běží v prohlížeči z uložených bodů. Do databáze se 
 |----|----|
 | Body za hru | Počet hráčů vyřazených před tebou: první vyřazený 0, vítěz n − 1 (n = počet hráčů turnaje). Admin může body ručně upravit. |
 | Maximum za hru | n − 1; hra bez zápisu se do maxima nepočítá |
-| Pořadí v turnaji | Podle součtu bodů; při shodě sdílené místo. S volbou tiebreakBonus rozhoduje shodu počet bonusů. |
+| Pořadí v turnaji | Podle součtu bodů; při shodě rozhoduje počet bonusů, při shodě i v bonusech sdílené místo. *(Doplněno vlastníkem 2026-11-30: platí vždy, volba tiebreakBonus zrušena.)* |
 | Úspěšnost | Body / maximum všech odehraných her × 100 %. Hlavní kritérium ligy; při shodě rozhoduje počet výher turnajů. |
 | Výhra / bedna | 1\. místo / 1.–3. místo v turnaji |
 | Vyhraná hra | Body = n − 1 |

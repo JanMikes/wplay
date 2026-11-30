@@ -178,6 +178,24 @@ await step('jackpot payout', async () => {
   await adm.waitForFunction(() => /vyhrává/.test(document.querySelector('#toast')?.textContent || ''));
 });
 
+await step('equal points: more bonuses ranks higher', async () => {
+  const id = await adm.evaluate(async ([a, b]) => {
+    const st = await (await fetch('/api/state')).json();
+    const pid = n => st.docs.find(d => d.c === 'players' && d.data.nick === n).id;
+    const games = st.docs.filter(d => d.c === 'games').slice(0, 2).map(d => d.id);
+    const [pa, pb] = [pid(a), pid(b)];
+    const t = (await wplay.cmd('CreateTournament', { name: 'Tie ' + a, date: '', gameIds: games, playerIds: [pa, pb], league: false, levelMin: 15, blinds: '10/20', buyIn: null, payout: [null, null, null] })).data.id;
+    const rec = (p, g, points, bonus) => wplay.cmd('RecordGameResult', { tournamentId: t, playerId: p, gameId: g, points, bonus });
+    await rec(pa, games[0], 1, 0); await rec(pb, games[0], 0, 1);   // 1 : 1 points, b has one bonus
+    await rec(pa, games[1], 0, 0); await rec(pb, games[1], 1, 0);
+    return t;
+  }, [REG, KUB]);
+  await adm.goto(BASE + '/#turnaj-' + id);
+  const rank = n => adm.locator('tr', { hasText: n }).locator('.medal').first().textContent();
+  await adm.waitForSelector(`tr:has-text("${KUB}") .medal`);
+  assert((await rank(KUB)).trim() === '1' && (await rank(REG)).trim() === '2', `ranks ${await rank(KUB)} / ${await rank(REG)}`);
+});
+
 // ---- claimed player on a phone ----------------------------------------------
 const phone = await ctx(390, 844);
 await step('claim link: set e-mail + password', async () => {

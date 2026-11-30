@@ -150,10 +150,10 @@ final class TournamentHandlersTest extends HandlerTestCase
         $this->exec(RecordGameResult::class, ['tournamentId' => $id, 'playerId' => 'bob', 'gameId' => 'omaha', 'points' => 1]);
         $this->exec(UpdateTournamentSettings::class, [
             'tournamentId' => $id, 'name' => 'Finále', 'date' => '', 'levelMin' => 20, 'blinds' => '50/100',
-            'league' => false, 'tiebreakBonus' => true, 'buyIn' => 500, 'payout' => [1000, 500, 100],
+            'league' => false, 'buyIn' => 500, 'payout' => [1000, 500, 100],
         ]);
         $t = $this->doc('tournaments', $id);
-        self::assertSame(['Finále', '', false, true, [1000, 500, 100]], [$t['name'], $t['date'], $t['league'], $t['tiebreakBonus'], $t['payout']]);
+        self::assertSame(['Finále', '', false, [1000, 500, 100]], [$t['name'], $t['date'], $t['league'], $t['payout']]);
         self::assertSame(1, $t['scores']['bob']['omaha']);
     }
 }

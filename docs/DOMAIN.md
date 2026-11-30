@@ -47,7 +47,7 @@ A **deleted** player is only hidden — the result history stays (spec "Datový 
 
 ### Tournament — `tournaments/<id>`
 `name`, `place` (≤ 80), `date` (`YYYY-MM-DD` or `""`), `season`, `seq`, `createdAt`, `status`
-(`planned` | `live` | `done`), `league`, `tiebreakBonus`, `gameIds` (play order), `playerIds`, `levelMin`,
+(`planned` | `live` | `done`), `league`, `tiebreakBonus` (legacy, ignored), `gameIds` (play order), `playerIds`, `levelMin`,
 `blinds`, `buyIn`, `payout` `[1st, 2nd, per-game]`, `jackpotFee`, `scores` and `bonus`
 (player → game → int, a score may be `null` = not played), `live`:
 `gameIndex`, `level`, `running`, `startedAt` (server ms the current level started, adjusted for pauses),
@@ -83,7 +83,7 @@ approved (not hidden, not pending); **anyone** = also anonymous.
 | Command | Who | Payload | Rules and effects |
 |---|---|---|---|
 | `CreateTournament` | admin | name, date, gameIds, playerIds, levelMin, blinds, buyIn, payout, league, paySplit? | ≥ 1 playable game (a novinka only once approved — spec "Založení turnaje"), ≥ 2 visible players, real date or `""`. Server sets `seq` = max + 1, `createdAt`, `jackpotFee` = current setting (spec "Jackpot": stored at founding), status `planned`, empty scores. `paySplit` (custom mode) is remembered in `settings.paySplit2` (spec "Výplaty"). Returns `{id}`. |
-| `UpdateTournamentSettings` | admin | tournamentId, name, date, levelMin, blinds, league, tiebreakBonus, buyIn, payout | Also for finished tournaments; results untouched. |
+| `UpdateTournamentSettings` | admin | tournamentId, name, date, levelMin, blinds, league, buyIn, payout | Also for finished tournaments; results untouched. |
 | `DeleteTournament` | admin | tournamentId | Clears `settings.liveId` if it was live. |
 | `StartLiveTable` | admin | tournamentId | Not for `done`. The previously live tournament goes back to `planned` (spec "Turnaje"); live state reset (game 1, level 1, stopped, full level, no time calls); `settings.liveId` set. |
 | `LiveTableAction` | admin | tournamentId, action | Only while `live`. Computed with the **server clock** (TV and phones agree). `toggle` run/pause · `next`/`prev` level (clamped) · `reset` level · `game:N` next game: level 1, stopped, **time calls reset** (spec "Time": 2× per game) · `time:<player>` stops the clock for 30 s — max 2 per player per game, only one at a time · `timeend` resumes if it was running (idempotent). A time call **ends by itself at `until`**: every reader and action treats an expired call as ended and the clock as resumed **from `until`** (an early `timeend` resumes from now) — nobody has to press anything. While a call runs, `toggle`/`next`/`prev`/`reset` are refused ("Běží time"). |
@@ -143,7 +143,7 @@ committed**; mails are then sent after the HTTP response (`LeagueMailer` deferra
 
 ## Statistics (derived in the browser, never stored)
 
-Points, ranking (ties shared; `tiebreakBonus` breaks them by bonuses), win rate = points / maximum,
+Points, ranking (equal points: more bonuses ranks higher; equal bonuses too: shared place), win rate = points / maximum,
 wins, podiums, badges, records, specialists, payouts (auto split 43.3 / 21.7 / 35 %, first two rounded
 to 50 Kč, per-game win = 35 % / games rounded down to 10 Kč, remainder to 1st) — exactly as spec
 "Výpočty" and "Výplaty"; league statistics count only `done` tournaments with `league ≠ false` in the
